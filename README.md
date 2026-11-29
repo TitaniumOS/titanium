@@ -2,7 +2,7 @@
 
 Cutefish is a Linux distribution built on Debian (`amd64` and `arm64`) for people at home on a Mac. Its desktop is written from scratch in C++ and Skia, from the Wayland compositor to the built-in apps.
 
-[Website](https://cutefish.org) · [Download](https://download.cutefish.org/) · [Documentation](https://cutefish.org/docs) · [Blog](https://cutefish.org/blog) · [Discord](https://discord.gg/mhUVu4dPH8) · [X](https://x.com/cutefishos) · [Sponsor](https://github.com/sponsors/cutefishos)
+[Website](https://cutefish.org) · [Download](https://download.cutefish.org/) · [Documentation](https://cutefish.org/docs) · [News](https://cutefish.org/news) · [Discord](https://discord.gg/mhUVu4dPH8) · [X](https://x.com/cutefishos) · [Sponsor](https://github.com/sponsors/cutefishos)
 
 ## Highlights
 
