@@ -55,7 +55,6 @@ desktop's repositories in order.
 | `xdg-desktop-portal-titanium` | Portal backend: settings, file chooser, idle inhibition, screen cast |
 | `qt-plugins` | Platform theme and image formats for third-party Qt 6 applications |
 | `titanium-computer-use` | MCP server that lets agents see and use the desktop, with the user's consent |
-| `titanium-webkit` | Web engine: a WebKit port that renders with Skia into DMA-BUFs |
 | `titanium-installer` | Installs the live system onto a disk |
 | Applications | `settings`, `terminal`, `text-editor`, `preview`, `video-player`, `calendar`, `calculator`, `clock`, `disk-utility`, `system-monitor` |
 | Data | `icons`, `wallpapers`, `plymouth-theme` |
@@ -451,10 +450,12 @@ a library for the work at their core:
 - **Settings** is a client of nearly every service: the compositor's
   interfaces, `titanium-services` and the framework's clients.
 
-`titanium-webkit` is the desktop's web engine: a WebKit port based on WPE
-WebKit that renders with Skia into DMA-BUF buffers and hands them to the
-embedding application through a C API, with web processes in WebKit's
-bubblewrap sandbox.
+`titanium-webkit` is a WebKit port on the same graphics stack — WPE WebKit
+rendering with Skia into DMA-BUFs behind a C API — kept in reserve in its
+own repository. No component of the initial distribution uses it, so it is
+not built or shipped: a web engine joins the desktop when something needs
+to embed one, and users install a browser of their choice from Debian's or
+Titanium's repository.
 
 ## Agents: computer use
 
@@ -504,14 +505,19 @@ Every repository builds with CMake (the computer-use server with Cargo), and
 the toolkit builds its pinned Skia with GN and Ninja.
 
 Packages are built by public GitHub Actions workflows in the `packaging`
-repository, on fresh Debian 13 machines, for `amd64` and `arm64`. They are
-published to the APT repository at
-[titaniumos.github.io/debian](https://titaniumos.github.io/debian), with signed build
-provenance for every file. The live ISO is built with live-build from the same
-repository, and `titanium-installer` installs it: a toolkit application with
-a D-Bus activated root service, which runs only from a live medium, that
-erases the chosen disk, copies the image onto it, creates the first user and
-installs the boot loader.
+repository, on fresh Debian 13 machines, for `amd64` — the initial target
+architecture. Each package carries a fingerprint of its exact inputs
+(source revision, packaging, toolchain, dependency versions), so a build
+reuses the previously published packages whose inputs did not change and
+rebuilds only what a change reaches, dependents included. The signed APT
+repository is published to
+[titaniumos.github.io/packaging](https://titaniumos.github.io/packaging),
+with versioned package snapshots on GitHub Releases and signed build
+provenance for each snapshot. The live ISO is built with live-build from the
+same repository, and `titanium-installer` installs it: a toolkit application
+with a D-Bus activated root service, which runs only from a live medium,
+that erases the chosen disk, copies the image onto it, creates the first
+user and installs the boot loader.
 
 ## Testing
 

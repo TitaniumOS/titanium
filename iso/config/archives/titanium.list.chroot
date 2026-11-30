@@ -1,0 +1,5 @@
+# The Titanium archive the live system's packages come from. The .chroot
+# suffix keeps this list out of the installed system: there the Titanium
+# source is the one the titanium-desktop metapackage installs, pointing
+# at the same public archive.
+deb [signed-by=/usr/share/keyrings/titanium-archive-keyring.gpg] https://titaniumos.github.io/packaging trixie-nightly main

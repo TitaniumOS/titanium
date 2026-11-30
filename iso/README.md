@@ -17,8 +17,12 @@ both to GitHub Releases.
 - **The base**: Debian 13 trixie, `main contrib non-free-firmware`, the
   generic Debian kernel.
 - **The desktop**: the `titanium-desktop` package set from the Titanium APT
-  archive named in `config/archives/titanium.list`, verified with the
+  archive named in `config/archives/titanium.list.chroot` (the public
+  archive at https://titaniumos.github.io/packaging), verified with the
   archive key the keyring package and `config/includes.chroot` provide.
+  The list is chroot-only: the installed system's Titanium source is the
+  one the `titanium-desktop` metapackage installs, pointing at the same
+  public archive.
 - **Hardware**: the audited firmware list
   (`config/package-lists/firmware.list.chroot`) — Intel and AMD graphics,
   Intel SOF audio, NVIDIA including GSP, Wi-Fi, Bluetooth, and the non-free
@@ -41,19 +45,20 @@ policy. Everything it writes lands in the live overlay at boot; the
 installer copies the medium's static squashfs, so an installed system keeps
 normal authentication, user passwords and screen locking.
 
-## Building against a freshly built archive
+## Building against another archive
 
-`TITANIUM_ARCHIVE_URL` rewrites the archive list for the build alone:
+`TITANIUM_ARCHIVE_URL` rewrites the chroot-only archive list for the build
+alone, so the ISO can be assembled against any signed APT repository — a
+versioned package snapshot served over HTTPS, for example:
 
 ```shell
-TITANIUM_ARCHIVE_URL=http://127.0.0.1:8081 ./build.sh
+TITANIUM_ARCHIVE_URL=https://example.org/titanium-archive ./build.sh
 ```
 
-The chroot of live-build shares the build's network namespace, so a
-repository served on the loopback interface of the build is reachable from
-it — which is how the release workflow builds against the repository a
-package run just published, before (or beside) the public archive hosting.
-The repository's signature is still verified, with the archive key.
+The repository's signature is always verified, with the archive key. The
+canonical public archive is up before any release is cut (the package
+pipeline publishes it first), so the default build needs nothing else;
+what the rewrite touches stays out of the installed system.
 
 ## The GRUB theme and the silent boot
 

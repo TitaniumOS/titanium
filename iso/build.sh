@@ -5,10 +5,12 @@
 #   TITANIUM_ARCHIVE_URL=http://... ./build.sh
 #
 # The desktop comes from the Titanium APT archive named in
-# config/archives/titanium.list; TITANIUM_ARCHIVE_URL overrides its address
-# for the build alone (a CI build serving the archive it just built, before
-# the canonical one is published), by rewriting the list. The base system
-# is Debian 13 trixie.
+# config/archives/titanium.list.chroot; TITANIUM_ARCHIVE_URL overrides its
+# address for the build alone (a CI build against another signed archive),
+# by rewriting that list. The list is chroot-only, so nothing build-time
+# reaches the installed system: there, the titanium-desktop metapackage
+# installs the public archive's source. The base system is Debian 13
+# trixie.
 set -euo pipefail
 
 if [[ $EUID -ne 0 ]]; then
@@ -33,13 +35,14 @@ fi
 NAME="${1:-titanium-$ARCH}"
 VERSION="${TITANIUM_VERSION:-}"
 
-# A build-time archive address: the list is rewritten to it, so the ISO is
-# built against exactly the archive the caller prepared.
+# A build-time archive address: the chroot-only list is rewritten to it, so
+# the ISO is built against exactly the archive the caller prepared, and the
+# installed system keeps the public source the metapackage installs.
 if [[ -n "${TITANIUM_ARCHIVE_URL:-}" ]]; then
-    suite="$(awk '{ for (i = 1; i <= NF; i++) if ($1 == "deb") { print $4; exit } }' config/archives/titanium.list)"
+    suite="$(awk '{ for (i = 1; i <= NF; i++) if ($1 == "deb") { print $4; exit } }' config/archives/titanium.list.chroot)"
     echo "Building against $TITANIUM_ARCHIVE_URL (suite $suite) instead of the published archive."
     printf 'deb [signed-by=/usr/share/keyrings/titanium-archive-keyring.gpg] %s %s main\n' \
-        "$TITANIUM_ARCHIVE_URL" "$suite" > config/archives/titanium.list
+        "$TITANIUM_ARCHIVE_URL" "$suite" > config/archives/titanium.list.chroot
 fi
 
 lb clean --purge || true

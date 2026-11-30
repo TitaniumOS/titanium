@@ -116,8 +116,6 @@ fonts-noto-mono
 fonts-noto-color-emoji
 
 # Utility
-chromium
-chromium-sandbox
 fastfetch
 
 # Installer, with the boot loader programs it puts on the disk

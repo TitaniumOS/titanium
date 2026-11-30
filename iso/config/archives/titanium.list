@@ -1,1 +1,0 @@
-deb [signed-by=/usr/share/keyrings/titanium-archive-keyring.gpg] https://titaniumos.github.io/debian trixie-nightly main

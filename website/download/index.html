@@ -40,8 +40,8 @@
       <a href="https://github.com/TitaniumOS/titanium">Titanium distribution repository</a>.</p>
       <pre><code>sha256sum -c SHA256SUMS</code></pre>
 
-      <p class="aside">This site is deployed before the first ISO has been published. When no release is listed yet,
-      the image is not out — do not trust any mirror that claims to have it. Watch the
+      <p class="aside">Releases are listed on the GitHub Releases page. When no release is listed yet, the image is
+      not out — do not trust any mirror that claims to have it. Watch the
       <a href="https://github.com/TitaniumOS/titanium/releases">releases page</a> for the real thing.</p>
 
       <h2>System requirements</h2>
@@ -50,9 +50,10 @@
       the free space of an existing partition, and understands UEFI and BIOS boot.</p>
 
       <h2>Verify the archive's key</h2>
-      <p>Installed systems receive Titanium packages from a signed APT archive. The signing key,
+      <p>Installed systems receive Titanium packages from a signed APT archive at
+      <code>https://titaniumos.github.io/packaging</code>. The signing key,
       ed25519 with the fingerprint</p>
-      <pre><code>9961 B5B1 1288 CE9C 0A14 E34A BFF8 5D81 234C A9AC</code></pre>
+      <pre><code>7A1C 9F9D 27AD 71B1 7CD0 C935 B1C6 B421 18EF 4D7F</code></pre>
       <p>is distributed by the <code>titanium-archive-keyring</code> package inside the image itself, so nothing is
       trusted on faith after the first boot.</p>
     </div>

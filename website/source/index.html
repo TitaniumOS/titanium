@@ -46,7 +46,7 @@
       <tr><td><a href="https://github.com/TitaniumOS/titanium-dm">titanium-dm</a></td><td>The display manager.</td></tr>
       <tr><td><a href="https://github.com/TitaniumOS/titanium-toolkit">titanium-toolkit</a></td><td>The UI toolkit: a Wayland client toolkit drawing with Skia.</td></tr>
       <tr><td><a href="https://github.com/TitaniumOS/titanium-framework">titanium-framework</a></td><td>The shared system APIs of the components and applications.</td></tr>
-      <tr><td><a href="https://github.com/TitaniumOS/titanium-webkit">titanium-webkit</a></td><td>The web engine: a WebKit port on the same graphics stack.</td></tr>
+      <tr><td><a href="https://github.com/TitaniumOS/titanium-webkit">titanium-webkit</a></td><td>The web engine port, kept in reserve: not part of the initial distribution, where no component needs it.</td></tr>
       <tr><td><a href="https://github.com/TitaniumOS/titanium-installer">titanium-installer</a></td><td>The native installer.</td></tr>
       <tr><td><a href="https://github.com/TitaniumOS/titanium-computer-use">titanium-computer-use</a></td><td>The compositor-level agent control server.</td></tr>
       <tr><td><a href="https://github.com/TitaniumOS/settings">settings</a></td><td>The System Settings application.</td></tr>
@@ -69,9 +69,11 @@
     <div class="prose">
       <p>Every component is a normal CMake project; the packaging repository builds each into a Debian package,
       in dependency order, inside the same Debian 13 environment the release runs on. Expensive dependencies —
-      Skia, PDFium, WebKit — are pinned, fetched from their upstreams and cached by the build, so an unrelated
-      application change never rebuilds them. The packages are published to the signed archive together, and
-      the ISO is assembled from that archive and Debian's — the release never compiles the desktop.</p>
+      Skia and PDFium — are pinned, fetched from their upstreams and cached by the build, so an unrelated
+      application change never rebuilds them. Each package is fingerprinted over its inputs, so unchanged
+      packages are reused from the published archive instead of compiled again. The packages are published to
+      the signed archive together, and the ISO is assembled from that archive and Debian's — the release never
+      compiles the desktop.</p>
       <p>Builds and releases run on GitHub Actions. The release process — the exact package set, the
       architectures, the checksums — is recorded in each release's notes.</p>
     </div>

@@ -30,8 +30,10 @@ progress.md  the central development record: inventory, decisions, status,
 ## How a release is made
 
 1. `packaging` builds every component into Debian packages, in dependency
-   order, on Debian 13, and publishes them as the signed `trixie-nightly`
-   suite of Titanium's APT archive.
+   order, on Debian 13, reuses the packages whose inputs did not change,
+   and publishes them as the signed `trixie-nightly` suite of Titanium's
+   APT archive on GitHub Pages, with a versioned snapshot on GitHub
+   Releases.
 2. `iso/build.sh` assembles the live installation environment with
    live-build: Debian 13 for the base, the Titanium archive for the desktop,
    the audited firmware set for the hardware, the native installer, GRUB and
