@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   dispatch:
-    if: github.repository == 'cutefishos/cutefish'
+    if: github.repository == 'titaniumos/titanium'
     runs-on: ubuntu-latest
     steps:
       - name: Trigger website deploy

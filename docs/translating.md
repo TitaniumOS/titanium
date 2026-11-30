@@ -1,6 +1,6 @@
 # Adding a Language
 
-Cutefish is written in US English. The project maintains sixteen catalogs
+Titanium is written in US English. The project maintains sixteen catalogs
 itself: `es`, `pt_BR`, `fr`, `de`, `ru`, `ja`, `ko`, `it`, `zh_CN`, `zh_TW`,
 `zh_HK`, `pl`, `cs`, `id`, `vi` and `ms`. A wrong translation in one of them is corrected by a pull request
 against `po/<code>.po`; later updates keep the correction. Any other
@@ -9,23 +9,23 @@ whether a person or an agent wrote it. The text lives in gettext catalogs:
 
 | Repository | Template |
 |---|---|
-| cutefish-toolkit | `po/cutefish-toolkit.pot` |
-| cutefish-framework | `po/cutefish-framework.pot` |
-| cutefish-core | `po/cutefish-core.pot` |
-| cutefish-compositor | `po/cutefish-compositor.pot` |
-| cutefish-dm | `po/cutefish-dm.pot` |
-| filemanager | `po/cutefish-filemanager.pot` |
-| settings | `po/cutefish-settings.pot` |
-| terminal | `po/cutefish-terminal.pot` |
-| text-editor | `po/cutefish-text-editor.pot` |
-| video-player | `po/cutefish-video-player.pot` |
-| calendar | `po/cutefish-calendar.pot` |
-| system-monitor | `po/cutefish-system-monitor.pot` |
-| calculator | `po/cutefish-calculator.pot` |
-| preview | `po/cutefish-preview.pot` |
-| clock | `po/cutefish-clock.pot` |
-| disk-utility | `po/cutefish-disk-utility.pot` |
-| cutefish-installer | `po/cutefish-installer.pot` |
+| titanium-toolkit | `po/titanium-toolkit.pot` |
+| titanium-framework | `po/titanium-framework.pot` |
+| titanium-core | `po/titanium-core.pot` |
+| titanium-compositor | `po/titanium-compositor.pot` |
+| titanium-dm | `po/titanium-dm.pot` |
+| filemanager | `po/titanium-filemanager.pot` |
+| settings | `po/titanium-settings.pot` |
+| terminal | `po/titanium-terminal.pot` |
+| text-editor | `po/titanium-text-editor.pot` |
+| video-player | `po/titanium-video-player.pot` |
+| calendar | `po/titanium-calendar.pot` |
+| system-monitor | `po/titanium-system-monitor.pot` |
+| calculator | `po/titanium-calculator.pot` |
+| preview | `po/titanium-preview.pot` |
+| clock | `po/titanium-clock.pot` |
+| disk-utility | `po/titanium-disk-utility.pot` |
+| titanium-installer | `po/titanium-installer.pot` |
 
 A language is `po/<code>.po` next to the template: `ja.po`, `de.po`, or
 with a territory where it matters, `zh_CN.po`, `zh_TW.po`, `pt_BR.po`. The
@@ -35,7 +35,7 @@ catalogs already in `po/` show the finished form.
 
    ```shell
    msginit --no-translator --no-wrap -l ja_JP.UTF-8 \
-       -i po/cutefish-system-monitor.pot -o po/ja.po
+       -i po/titanium-system-monitor.pot -o po/ja.po
    ```
 
    Check its `Plural-Forms` header: msginit leaves a placeholder for some
@@ -51,7 +51,7 @@ catalogs already in `po/` show the finished form.
      `#. TRANSLATORS:` comments explain short or ambiguous text; neither is
      shown.
    - Desktop `Keywords` stay a list of words, each followed by `;`.
-   - Leave product names (Cutefish) and technical names (Wi-Fi, Bluetooth,
+   - Leave product names (Titanium) and technical names (Wi-Fi, Bluetooth,
      VPN, PID, MiB) as they are unless the language has its own form.
    - Leave `Last-Translator` and `Language-Team` empty; the commit names the
      translator.

@@ -1,13 +1,13 @@
-# Building Cutefish from Source
+# Building Titanium from Source
 
-How to build the Cutefish desktop from source and install it on an existing
+How to build the Titanium desktop from source and install it on an existing
 Linux distribution.
 
-This guide is written for people trying Cutefish early and for AI coding
+This guide is written for people trying Titanium early and for AI coding
 agents doing the build for them. Commands are complete and run in order;
 an agent can follow them step by step.
 
-Cutefish is developed and tested on Debian 13 (trixie). Other distributions
+Titanium is developed and tested on Debian 13 (trixie). Other distributions
 work if they ship the library versions listed under
 [Requirements](#requirements); the package names below are Debian's, and
 [Other distributions](#other-distributions) explains how to find the
@@ -17,27 +17,27 @@ equivalents.
 
 | Repository | Need | What it is |
 |---|---|---|
-| [cutefish-toolkit](https://github.com/cutefishos/cutefish-toolkit) | Required | UI toolkit every component is built on |
-| [cutefish-framework](https://github.com/cutefishos/cutefish-framework) | Required | Clients of system services, file operations, PDF documents |
-| [cutefish-core](https://github.com/cutefishos/cutefish-core) | Required | Session, system services, polkit agent, screen recorder |
-| [cutefish-compositor](https://github.com/cutefishos/cutefish-compositor) | Required | Wayland compositor, window manager, menu bar, dock, launcher, lock screen |
-| [filemanager](https://github.com/cutefishos/filemanager) | Required | File manager; also draws the desktop and its icons |
-| [icons](https://github.com/cutefishos/icons) | Required | Default icon theme |
-| [wallpapers](https://github.com/cutefishos/wallpapers) | Required | Default wallpaper |
-| [settings](https://github.com/cutefishos/settings) | Recommended | System Settings |
-| [terminal](https://github.com/cutefishos/terminal) | Recommended | Terminal |
-| [xdg-desktop-portal-cutefish](https://github.com/cutefishos/xdg-desktop-portal-cutefish) | Recommended | File chooser, screen sharing and settings for sandboxed and browser apps |
-| [cutefish-dm](https://github.com/cutefishos/cutefish-dm) | Optional | Login screen; skip it if you keep SDDM, GDM or LightDM |
-| [qt-plugins](https://github.com/cutefishos/qt-plugins) | Optional | Qt 6 apps follow dark mode, system fonts and icons, open the Cutefish file chooser, and scroll like Cutefish apps |
-| [text-editor](https://github.com/cutefishos/text-editor) | Optional | Text editor |
-| [video-player](https://github.com/cutefishos/video-player) | Optional | Video player |
-| [calendar](https://github.com/cutefishos/calendar) | Optional | Calendar |
-| [calculator](https://github.com/cutefishos/calculator) | Optional | Calculator |
-| [clock](https://github.com/cutefishos/clock) | Optional | World clock, alarms, stopwatch and timers |
-| [disk-utility](https://github.com/cutefishos/disk-utility) | Optional | Disks, partitions, volumes and disk images |
-| [preview](https://github.com/cutefishos/preview) | Optional | Image and PDF viewer |
-| [system-monitor](https://github.com/cutefishos/system-monitor) | Optional | System monitor |
-| [cutefish-computer-use](https://github.com/cutefishos/cutefish-computer-use) | Optional | MCP server that lets agents such as Claude Code and Codex see and use the desktop, with your permission |
+| [titanium-toolkit](https://github.com/TitaniumOS/titanium-toolkit) | Required | UI toolkit every component is built on |
+| [titanium-framework](https://github.com/TitaniumOS/titanium-framework) | Required | Clients of system services, file operations, PDF documents |
+| [titanium-core](https://github.com/TitaniumOS/titanium-core) | Required | Session, system services, polkit agent, screen recorder |
+| [titanium-compositor](https://github.com/TitaniumOS/titanium-compositor) | Required | Wayland compositor, window manager, menu bar, dock, launcher, lock screen |
+| [filemanager](https://github.com/TitaniumOS/filemanager) | Required | File manager; also draws the desktop and its icons |
+| [icons](https://github.com/TitaniumOS/icons) | Required | Default icon theme |
+| [wallpapers](https://github.com/TitaniumOS/wallpapers) | Required | Default wallpaper |
+| [settings](https://github.com/TitaniumOS/settings) | Recommended | System Settings |
+| [terminal](https://github.com/TitaniumOS/terminal) | Recommended | Terminal |
+| [xdg-desktop-portal-titanium](https://github.com/TitaniumOS/xdg-desktop-portal-titanium) | Recommended | File chooser, screen sharing and settings for sandboxed and browser apps |
+| [titanium-dm](https://github.com/TitaniumOS/titanium-dm) | Optional | Login screen; skip it if you keep SDDM, GDM or LightDM |
+| [qt-plugins](https://github.com/TitaniumOS/qt-plugins) | Optional | Qt 6 apps follow dark mode, system fonts and icons, open the Titanium file chooser, and scroll like Titanium apps |
+| [text-editor](https://github.com/TitaniumOS/text-editor) | Optional | Text editor |
+| [video-player](https://github.com/TitaniumOS/video-player) | Optional | Video player |
+| [calendar](https://github.com/TitaniumOS/calendar) | Optional | Calendar |
+| [calculator](https://github.com/TitaniumOS/calculator) | Optional | Calculator |
+| [clock](https://github.com/TitaniumOS/clock) | Optional | World clock, alarms, stopwatch and timers |
+| [disk-utility](https://github.com/TitaniumOS/disk-utility) | Optional | Disks, partitions, volumes and disk images |
+| [preview](https://github.com/TitaniumOS/preview) | Optional | Image and PDF viewer |
+| [system-monitor](https://github.com/TitaniumOS/system-monitor) | Optional | System monitor |
+| [titanium-computer-use](https://github.com/TitaniumOS/titanium-computer-use) | Optional | MCP server that lets agents such as Claude Code and Codex see and use the desktop, with your permission |
 
 Without the recommended components the desktop runs, but the Settings and
 Terminal icons pinned to the dock open nothing.
@@ -51,11 +51,11 @@ Terminal icons pinned to the dock open nothing.
 - Wayland 1.23 or newer, wayland-protocols 1.39 or newer, PipeWire 0.3.65 or
   newer, CMake 3.22 or newer.
 - A C++20 compiler (GCC or Clang) and Clang, which builds Skia.
-- Network access before building, to download Skia for cutefish-toolkit,
-  PDFium for cutefish-framework, and libghostty-vt with the Zig compiler
+- Network access before building, to download Skia for titanium-toolkit,
+  PDFium for titanium-framework, and libghostty-vt with the Zig compiler
   that builds it for terminal.
 - Optional components: Qt 6 for qt-plugins, libmpv 0.35 or newer for
-  video-player, Rust and Cargo for cutefish-computer-use.
+  video-player, Rust and Cargo for titanium-computer-use.
 - gettext's `msgfmt` for the translations. Without it everything still
   builds, in English only.
 
@@ -87,7 +87,7 @@ Add these for the optional components you want:
 
 | Component | Packages |
 |---|---|
-| cutefish-dm | none beyond the list above |
+| titanium-dm | none beyond the list above |
 | qt-plugins | `qt6-base-dev qt6-base-private-dev qt6-declarative-dev qt6-declarative-private-dev librsvg2-dev` |
 | text-editor | none beyond the list above |
 | video-player | `libmpv-dev` |
@@ -97,7 +97,7 @@ Add these for the optional components you want:
 | disk-utility | none beyond the list above |
 | preview | none beyond the list above |
 | system-monitor | none beyond the list above |
-| cutefish-computer-use | `rustc cargo librust-wayland-client-dev librust-wayland-scanner-dev librust-wayland-protocols-dev librust-wayland-backend-dev librust-serde-json-dev librust-png-dev librust-jpeg-encoder-dev librust-base64-dev librust-bitflags-dev librust-libc-dev librust-memmap2-dev` |
+| titanium-computer-use | `rustc cargo librust-wayland-client-dev librust-wayland-scanner-dev librust-wayland-protocols-dev librust-wayland-backend-dev librust-serde-json-dev librust-png-dev librust-jpeg-encoder-dev librust-base64-dev librust-bitflags-dev librust-libc-dev librust-memmap2-dev` |
 
 To build the tests as well, add `libgtest-dev` and configure with
 `-DBUILD_TESTING=ON` instead of `OFF` in step 3.
@@ -108,33 +108,33 @@ Clone the repositories side by side. Leave out the optional ones you do not
 want.
 
 ```shell
-mkdir -p ~/cutefish && cd ~/cutefish
-for repo in cutefish-toolkit cutefish-framework cutefish-core cutefish-compositor \
-    filemanager icons wallpapers settings terminal xdg-desktop-portal-cutefish \
-    cutefish-dm qt-plugins text-editor video-player calendar calculator clock \
-    disk-utility preview system-monitor cutefish-computer-use; do
-    git clone https://github.com/cutefishos/$repo.git
+mkdir -p ~/titanium && cd ~/titanium
+for repo in titanium-toolkit titanium-framework titanium-core titanium-compositor \
+    filemanager icons wallpapers settings terminal xdg-desktop-portal-titanium \
+    titanium-dm qt-plugins text-editor video-player calendar calculator clock \
+    disk-utility preview system-monitor titanium-computer-use; do
+    git clone https://github.com/TitaniumOS/$repo.git
 done
 ```
 
-cutefish-toolkit builds a pinned revision of Skia and cutefish-framework a
+titanium-toolkit builds a pinned revision of Skia and titanium-framework a
 pinned revision of PDFium, which have to be fetched first:
 
 ```shell
-cutefish-toolkit/scripts/fetch-skia.sh
-cutefish-framework/scripts/fetch-pdfium.sh
+titanium-toolkit/scripts/fetch-skia.sh
+titanium-framework/scripts/fetch-pdfium.sh
 ```
 
 ## 3. Build and install
 
 terminal links [libghostty-vt](https://github.com/ghostty-org/ghostty)
-1.0 statically, found as the pkg-config module `cutefish-ghostty-vt`. Build
+1.0 statically, found as the pkg-config module `titanium-ghostty-vt`. Build
 it first, with the Zig 0.17 release it needs; both downloads are checked
 against their publishers' minisign keys. Skip this if you leave out
 terminal.
 
 ```shell
-mkdir -p ~/cutefish/ghostty-vt && cd ~/cutefish/ghostty-vt
+mkdir -p ~/titanium/ghostty-vt && cd ~/titanium/ghostty-vt
 zig=zig-$(uname -m)-linux-0.17.1
 curl -fsSLO https://ziglang.org/download/0.17.1/$zig.tar.xz
 curl -fsSLO https://ziglang.org/download/0.17.1/$zig.tar.xz.minisig
@@ -148,31 +148,31 @@ for f in libghostty-vt-1.0.1.tar.gz libghostty-vt-1.0.1-deps.tar.gz; do
     tar -xzf $f
 done
 cd libghostty-vt-1.0.1
-DESTDIR=~/cutefish/ghostty-vt/stage ../$zig/zig build --prefix /usr \
-    --prefix-lib-dir lib/cutefish-ghostty-vt --prefix-include-dir include/cutefish-ghostty-vt \
+DESTDIR=~/titanium/ghostty-vt/stage ../$zig/zig build --prefix /usr \
+    --prefix-lib-dir lib/titanium-ghostty-vt --prefix-include-dir include/titanium-ghostty-vt \
     --system ../libghostty-vt-1.0.1-deps -Doptimize=ReleaseFast
 ```
 
 Install only the static library, the headers and a pkg-config file of
-Cutefish's own, so nothing of it is needed at run time and a distribution's
+Titanium's own, so nothing of it is needed at run time and a distribution's
 libghostty-vt can sit beside it:
 
 ```shell
-cd ~/cutefish/ghostty-vt/stage/usr
-sudo install -Dm644 -t /usr/lib/cutefish-ghostty-vt lib/cutefish-ghostty-vt/libghostty-vt.a
-sudo cp -r include/cutefish-ghostty-vt /usr/include/
+cd ~/titanium/ghostty-vt/stage/usr
+sudo install -Dm644 -t /usr/lib/titanium-ghostty-vt lib/titanium-ghostty-vt/libghostty-vt.a
+sudo cp -r include/titanium-ghostty-vt /usr/include/
 sudo install -d /usr/share/pkgconfig
-sudo tee /usr/share/pkgconfig/cutefish-ghostty-vt.pc > /dev/null << 'EOF'
-libdir=/usr/lib/cutefish-ghostty-vt
-includedir=/usr/include/cutefish-ghostty-vt
+sudo tee /usr/share/pkgconfig/titanium-ghostty-vt.pc > /dev/null << 'EOF'
+libdir=/usr/lib/titanium-ghostty-vt
+includedir=/usr/include/titanium-ghostty-vt
 
-Name: cutefish-ghostty-vt
-Description: libghostty-vt, static, for building Cutefish
+Name: titanium-ghostty-vt
+Description: libghostty-vt, static, for building Titanium
 Version: 1.0.1
 Cflags: -I${includedir} -DGHOSTTY_STATIC
 Libs: -L${libdir} -lghostty-vt -lm
 EOF
-pkg-config --modversion cutefish-ghostty-vt
+pkg-config --modversion titanium-ghostty-vt
 ```
 
 The last command prints `1.0.1`.
@@ -182,11 +182,11 @@ configured, because later projects find earlier ones through their
 installed CMake packages.
 
 ```shell
-cd ~/cutefish
-for repo in cutefish-toolkit cutefish-framework qt-plugins icons cutefish-core \
-    cutefish-dm filemanager terminal xdg-desktop-portal-cutefish settings \
+cd ~/titanium
+for repo in titanium-toolkit titanium-framework qt-plugins icons titanium-core \
+    titanium-dm filemanager terminal xdg-desktop-portal-titanium settings \
     system-monitor text-editor video-player calendar calculator clock disk-utility \
-    preview cutefish-compositor wallpapers; do
+    preview titanium-compositor wallpapers; do
     [ -d "$repo" ] || continue
     cmake -S "$repo" -B "build/$repo" -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release \
         -DBUILD_TESTING=OFF || break
@@ -196,22 +196,22 @@ done
 ```
 
 The loop stops at the first failure; fix it, usually a missing package, and
-run it again. cutefish-toolkit takes the longest, since it builds Skia.
+run it again. titanium-toolkit takes the longest, since it builds Skia.
 
-cutefish-computer-use is built with Cargo instead:
+titanium-computer-use is built with Cargo instead:
 
 ```shell
-cd ~/cutefish/cutefish-computer-use
+cd ~/titanium/titanium-computer-use
 cargo build --release
-sudo install target/release/cutefish-computer-use /usr/bin/
+sudo install target/release/titanium-computer-use /usr/bin/
 ```
 
 To let an agent use it, see
-[Letting agents use the desktop](https://cutefish.org/blog/letting-agents-use-the-desktop).
+[Letting agents use the desktop](https://titaniumos.github.io/blog/letting-agents-use-the-desktop).
 
 To build the compositor without X11 application support, which also drops
 the `libxcb-*` build dependencies, configure it with
-`-DCUTEFISH_ENABLE_XWAYLAND=OFF`.
+`-DTITANIUM_ENABLE_XWAYLAND=OFF`.
 
 ## 4. Install the runtime dependencies
 
@@ -223,7 +223,7 @@ sudo apt install accountsservice polkitd gsettings-desktop-schemas xdg-user-dirs
 ```
 
 `xwayland` runs X11 applications; `adwaita-icon-theme` provides the fallback
-cursors; `locales` lets Cutefish generate the locale of a language picked in
+cursors; `locales` lets Titanium generate the locale of a language picked in
 Settings, so its dates and numbers follow it too. Disk Utility formats with
 `e2fsprogs`, `exfatprogs`, `dosfstools`, `ntfs-3g`, `btrfs-progs` and
 `xfsprogs`; a format whose tools are missing is offered disabled. `systemd-coredump` is recommended, so the crash dialog can show
@@ -233,18 +233,18 @@ what crashed.
 
 ### With your existing display manager
 
-Log out, choose **Cutefish (Wayland)** in the session menu of SDDM, GDM or
-LightDM, and log in. Nothing else is needed; cutefish-dm can stay
+Log out, choose **Titanium (Wayland)** in the session menu of SDDM, GDM or
+LightDM, and log in. Nothing else is needed; titanium-dm can stay
 uninstalled.
 
-### With cutefish-dm (optional)
+### With titanium-dm (optional)
 
-cutefish-dm runs its login screen as a system user, which a source install
+titanium-dm runs its login screen as a system user, which a source install
 has to create once:
 
 ```shell
-sudo useradd --system --user-group --home-dir /var/lib/cutefish-greeter \
-    --create-home cutefish-greeter
+sudo useradd --system --user-group --home-dir /var/lib/titanium-greeter \
+    --create-home titanium-greeter
 ```
 
 Then replace the current display manager. This takes effect at the next
@@ -252,7 +252,7 @@ boot; replace `sddm` with `gdm3` or `lightdm` as appropriate.
 
 ```shell
 sudo systemctl disable sddm
-sudo systemctl enable cutefish-dm
+sudo systemctl enable titanium-dm
 ```
 
 To go back, run the same commands with the names swapped.
@@ -261,13 +261,13 @@ To go back, run the same commands with the names swapped.
 
 Pull every repository, fetch Skia and PDFium again in case their pinned
 revisions changed, and run the loop in step 3 again, along with the Cargo build of
-cutefish-computer-use if you have it:
+titanium-computer-use if you have it:
 
 ```shell
-cd ~/cutefish
+cd ~/titanium
 for repo in */; do [ -d "$repo/.git" ] && git -C "$repo" pull --ff-only; done
-cutefish-toolkit/scripts/fetch-skia.sh
-cutefish-framework/scripts/fetch-pdfium.sh
+titanium-toolkit/scripts/fetch-skia.sh
+titanium-framework/scripts/fetch-pdfium.sh
 ```
 
 libghostty-vt needs rebuilding only when terminal's README asks for a newer
@@ -281,17 +281,17 @@ a new filemanager build takes effect at the next login.
 Each build directory records what it installed:
 
 ```shell
-cd ~/cutefish
+cd ~/titanium
 for manifest in build/*/install_manifest.txt; do
     xargs -d '\n' sudo rm -f -- < "$manifest"
 done
-sudo rm -f /usr/bin/cutefish-computer-use
-sudo rm -rf /usr/lib/cutefish-ghostty-vt /usr/include/cutefish-ghostty-vt \
-    /usr/share/pkgconfig/cutefish-ghostty-vt.pc
+sudo rm -f /usr/bin/titanium-computer-use
+sudo rm -rf /usr/lib/titanium-ghostty-vt /usr/include/titanium-ghostty-vt \
+    /usr/share/pkgconfig/titanium-ghostty-vt.pc
 ```
 
 Switch back to your previous display manager first if you enabled
-cutefish-dm.
+titanium-dm.
 
 ## Other distributions
 
@@ -304,19 +304,19 @@ provides each module below; on Fedora, `sudo dnf install
 | Components | pkg-config modules |
 |---|---|
 | All | `wayland-client` (>= 1.23), `wayland-server`, `wayland-egl`, `wayland-scanner`, `wayland-protocols` (>= 1.39), `egl`, `glesv2`, `xkbcommon`, `libsystemd`, `fontconfig`, `freetype2`, `harfbuzz`, `icu-uc`, `icu-i18n`, `expat`, `libpng`, `libjpeg`, `zlib`, `libwebp`, `libtiff-4`, `libheif`, `libjxl`, `libjxl_threads` |
-| cutefish-framework | `libpipewire-0.3` (>= 0.3.65), `libspa-0.2`, `harfbuzz-subset`, `lcms2`, `libopenjp2`, `libhwy`, `absl_flat_hash_set`, `absl_inlined_vector`, `absl_cleanup` |
-| cutefish-core | `gbm`, `libdrm`, `libavcodec`, `libavformat`, `libavutil`, `libswscale`, `libva` |
-| cutefish-compositor | `gbm`, `libdrm`, `libinput`, `libseat`, `libudev`, `xcb`, `xcb-composite`, `xcb-xfixes`, `xcb-shape`, `xcb-sync`; the PAM library |
-| cutefish-dm | the PAM library |
+| titanium-framework | `libpipewire-0.3` (>= 0.3.65), `libspa-0.2`, `harfbuzz-subset`, `lcms2`, `libopenjp2`, `libhwy`, `absl_flat_hash_set`, `absl_inlined_vector`, `absl_cleanup` |
+| titanium-core | `gbm`, `libdrm`, `libavcodec`, `libavformat`, `libavutil`, `libswscale`, `libva` |
+| titanium-compositor | `gbm`, `libdrm`, `libinput`, `libseat`, `libudev`, `xcb`, `xcb-composite`, `xcb-xfixes`, `xcb-shape`, `xcb-sync`; the PAM library |
+| titanium-dm | the PAM library |
 | filemanager | `libarchive`, `fuse3`, `libmtp`, `smbclient`, `libssh`, `libudev`, and the libzip headers and library |
 | settings | `xcursor`; the libcrypt library |
-| terminal | `libpcre2-8`; `cutefish-ghostty-vt`, built in step 3 |
+| terminal | `libpcre2-8`; `titanium-ghostty-vt`, built in step 3 |
 | text-editor | `libpcre2-8` |
 | video-player | `mpv` (>= 2.0, from libmpv 0.35) |
 | calendar | `libcurl`, `libical` |
 | qt-plugins | Qt 6 Core, Gui, Widgets, DBus, Quick and their private headers; `librsvg-2.0` |
 
-cutefish-computer-use's `.cargo/config.toml` builds offline against Debian's
+titanium-computer-use's `.cargo/config.toml` builds offline against Debian's
 packaged crates in `/usr/share/cargo/registry`. Elsewhere, delete that file
 and Cargo fetches the same crates from crates.io.
 
