@@ -4,16 +4,16 @@
 #   ./build.sh [NAME]                     # NAME defaults to titanium-<arch>
 #   TITANIUM_ARCHIVE_URL=http://... ./build.sh
 #
-# The desktop comes from the Titanium APT archive whose source file
-# config/includes.chroot_before_packages/etc/apt/sources.list.d/
-# titanium.sources names — the public archive at
-# https://titaniumos.github.io/packaging, verified with the keyring beside
-# it, both arriving before the package phase installs anything. The file is
-# the one the titanium-desktop metapackage owns, so dpkg replaces it with
-# the identical canonical source during the install; TITANIUM_ARCHIVE_URL
-# rewrites the address for the build alone, and the installed system still
-# ends with the metapackage's public source. The base system is Debian 13
-# trixie.
+# The desktop comes from the Titanium APT archive named in
+# config/archives/titanium.list.chroot — the public archive at
+# https://titaniumos.github.io/packaging. Its keyring package is fetched
+# from the archive itself, verified by apt against the keyring committed in
+# this repository, and placed in config/archives/, where live-build
+# installs it into the chroot before the archive's source is first used.
+# The list is chroot-only; the installed system's Titanium source is the
+# deb822 file the titanium-desktop metapackage ships, Signed-By the same
+# keyring. TITANIUM_ARCHIVE_URL builds against another signed archive
+# instead. The base system is Debian 13 trixie.
 set -euo pipefail
 
 if [[ $EUID -ne 0 ]]; then
@@ -38,14 +38,46 @@ fi
 NAME="${1:-titanium-$ARCH}"
 VERSION="${TITANIUM_VERSION:-}"
 
-# A build-time archive address: the source file is rewritten to it, so the
-# ISO is built against exactly the archive the caller prepared, while the
-# installed system keeps the public source the metapackage installs.
-ARCHIVE_SOURCE="config/includes.chroot_before_packages/etc/apt/sources.list.d/titanium.sources"
+ARCHIVE_LIST="config/archives/titanium.list.chroot"
+ARCHIVE_KEYRING="titanium-archive-keyring.gpg"
+
+archive_url() {
+    awk '{ for (i = 1; i <= NF; i++) if ($1 == "deb") { print $2; exit } }' "$ARCHIVE_LIST"
+}
+archive_suite() {
+    awk '{ for (i = 1; i <= NF; i++) if ($1 == "deb") { print $4; exit } }' "$ARCHIVE_LIST"
+}
+
+# A build-time archive address: the chroot-only list is rewritten to it, so
+# the ISO is built against exactly the archive the caller prepared, while
+# the installed system keeps the public source the metapackage ships.
 if [[ -n "${TITANIUM_ARCHIVE_URL:-}" ]]; then
-    suite="$(awk -F': ' '/^Suites:/ { print $2; exit }' "$ARCHIVE_SOURCE")"
+    suite="$(archive_suite)"
+    url="$(archive_url)"
     echo "Building against $TITANIUM_ARCHIVE_URL (suite $suite) instead of the published archive."
-    sed -i "s|^URIs: .*|URIs: $TITANIUM_ARCHIVE_URL|" "$ARCHIVE_SOURCE"
+    sed -i "s|$url|$TITANIUM_ARCHIVE_URL|" "$ARCHIVE_LIST"
+fi
+
+# The archive's keyring package, for live-build to install into the chroot
+# before its first apt update. It is fetched from the archive itself, its
+# InRelease verified against the keyring committed in this repository, so
+# the chroot's package phase is Signed-By-verified from the very start.
+if ! ls config/archives/*.deb >/dev/null 2>&1; then
+    echo "Fetching the archive keyring package from $(archive_url)."
+    work="$(mktemp -d)"
+    keyring="$(pwd)/config/archives/$ARCHIVE_KEYRING"
+    [[ -f "$keyring" ]] || {
+        echo "Error: the committed archive keyring is missing: $keyring" >&2
+        exit 1
+    }
+    cp "$keyring" "$work/$ARCHIVE_KEYRING"
+    printf 'deb [signed-by=%s/%s] %s %s main\n' \
+        "$work" "$ARCHIVE_KEYRING" "$(archive_url)" "$(archive_suite)" \
+        > /etc/apt/sources.list.d/titanium-keyring-fetch.list
+    apt-get update
+    (cd config/archives && apt-get download titanium-archive-keyring)
+    rm -f /etc/apt/sources.list.d/titanium-keyring-fetch.list
+    rm -rf "$work"
 fi
 
 lb clean --purge || true

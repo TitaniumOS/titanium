@@ -16,3 +16,6 @@ config/bootstrap
 config/chroot
 config/common
 config/source
+
+# The archive keyring package, fetched from the archive during the build
+config/archives/*.deb
