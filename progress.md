@@ -307,8 +307,8 @@ renders correctly on real hardware is unverified (below).
   2 GiB per-asset limit — and `SHA256SUMS`
   (`118f0074fae1fc76564a132a06822d7735326ff64243e47c59b25853f457f759`).
   The ISO consumes the canonical signed Pages archive; nothing was
-  compiled in its assembly; the installed system receives the metapackage
- 's public APT source, `Signed-By` the keyring package. ISO assembly
+  compiled in its assembly; the installed system receives the metapackage's
+  public APT source, `Signed-By` the keyring package. ISO assembly
   defects found and fixed: the chroot keyring timing (live-build installs
   `config/archives/*.deb` before the first update — the designed
   mechanism), a source-definition conflict between the build-time list
