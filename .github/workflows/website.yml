@@ -1,0 +1,52 @@
+name: Website
+
+# Publishes the official website (the website/ directory) to the
+# organization's GitHub Pages site, TitaniumOS/titaniumos.github.io. The
+# site repository pulls the same source daily on its own; this workflow
+# makes a push to website/ deploy immediately.
+#
+# Publishing to the site repository needs a cross-repository token in the
+# WEBSITE_DEPLOY_TOKEN secret; until it is configured, the deployment is
+# skipped with a notice and the site repository's own scheduled pull keeps
+# the site current.
+on:
+  push:
+    branches: main
+    paths:
+      - website/**
+      - .github/workflows/website.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Publish to the site repository
+        env:
+          GH_TOKEN: ${{ secrets.WEBSITE_DEPLOY_TOKEN }}
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "WEBSITE_DEPLOY_TOKEN is not configured; the site repository's scheduled pull deploys the site instead."
+            exit 0
+          fi
+          git clone --quiet "https://x-access-token:$GH_TOKEN@github.com/TitaniumOS/titaniumos.github.io.git" site
+          rsync -a --delete --exclude='.git' --exclude='.github' website/ site/
+          if [[ -z "$(git -C site status --porcelain -- . ':!.github')" ]]; then
+            echo "The site is up to date."
+            exit 0
+          fi
+          git -C site config user.name "titanium-website"
+          git -C site config user.email "titanium-website@users.noreply.github.com"
+          git -C site add -A
+          git -C site commit -m "Publish the website from $GITHUB_SHA"
+          git -C site push
