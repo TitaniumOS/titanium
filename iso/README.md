@@ -17,13 +17,13 @@ both to GitHub Releases.
 - **The base**: Debian 13 trixie, `main contrib non-free-firmware`, the
   generic Debian kernel.
 - **The desktop**: the `titanium-desktop` package set from the Titanium APT
-  archive named in `config/archives/titanium.list.chroot` (the public
-  archive at https://titaniumos.github.io/packaging), verified with the
-  key of `config/archives/titanium.key.chroot`, which live-build installs
-  into the chroot's trusted.gpg.d for the package phase and removes with
-  the list afterwards. Both are chroot-only, so nothing build-time
-  reaches the installed system: there, the titanium-desktop metapackage
-  installs the public archive's source, Signed-By the keyring package.
+  archive — the public archive at https://titaniumos.github.io/packaging.
+  Its source file and the keyring it is `Signed-By`-pinned to arrive
+  through `config/includes.chroot_before_packages/`, before the package
+  phase's own apt update installs anything; both files are the ones the
+  `titanium-desktop` and `titanium-archive-keyring` packages own, so dpkg
+  replaces them with the identical canonical copies during the install,
+  and the installed system receives exactly the public source.
 - **Hardware**: the audited firmware list
   (`config/package-lists/firmware.list.chroot`) — Intel and AMD graphics,
   Intel SOF audio, NVIDIA including GSP, Wi-Fi, Bluetooth, and the non-free

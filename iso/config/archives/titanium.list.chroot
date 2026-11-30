@@ -1,8 +1,0 @@
-# The Titanium archive the live system's packages come from. The key it is
-# verified with is config/archives/titanium.key.chroot, which live-build
-# installs into the chroot's trusted.gpg.d before this list is used and
-# removes again with it after the packages are installed. The .chroot
-# suffixes keep both out of the installed system: there, the Titanium
-# source is the one the titanium-desktop metapackage installs, pointing
-# at the same public archive.
-deb [signed-by=/etc/apt/trusted.gpg.d/titanium.key.chroot.gpg] https://titaniumos.github.io/packaging trixie-nightly main
