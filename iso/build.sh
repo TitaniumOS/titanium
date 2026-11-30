@@ -41,7 +41,7 @@ VERSION="${TITANIUM_VERSION:-}"
 if [[ -n "${TITANIUM_ARCHIVE_URL:-}" ]]; then
     suite="$(awk '{ for (i = 1; i <= NF; i++) if ($1 == "deb") { print $4; exit } }' config/archives/titanium.list.chroot)"
     echo "Building against $TITANIUM_ARCHIVE_URL (suite $suite) instead of the published archive."
-    printf 'deb [signed-by=/usr/share/keyrings/titanium-archive-keyring.gpg] %s %s main\n' \
+    printf 'deb [signed-by=/etc/apt/trusted.gpg.d/titanium.key.chroot.gpg] %s %s main\n' \
         "$TITANIUM_ARCHIVE_URL" "$suite" > config/archives/titanium.list.chroot
 fi
 

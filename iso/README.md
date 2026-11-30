@@ -19,10 +19,11 @@ both to GitHub Releases.
 - **The desktop**: the `titanium-desktop` package set from the Titanium APT
   archive named in `config/archives/titanium.list.chroot` (the public
   archive at https://titaniumos.github.io/packaging), verified with the
-  archive key the keyring package and `config/includes.chroot` provide.
-  The list is chroot-only: the installed system's Titanium source is the
-  one the `titanium-desktop` metapackage installs, pointing at the same
-  public archive.
+  key of `config/archives/titanium.key.chroot`, which live-build installs
+  into the chroot's trusted.gpg.d for the package phase and removes with
+  the list afterwards. Both are chroot-only, so nothing build-time
+  reaches the installed system: there, the titanium-desktop metapackage
+  installs the public archive's source, Signed-By the keyring package.
 - **Hardware**: the audited firmware list
   (`config/package-lists/firmware.list.chroot`) — Intel and AMD graphics,
   Intel SOF audio, NVIDIA including GSP, Wi-Fi, Bluetooth, and the non-free
