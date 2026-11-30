@@ -42,10 +42,10 @@ ARCHIVE_LIST="config/archives/titanium.list.chroot"
 ARCHIVE_KEYRING="titanium-archive-keyring.gpg"
 
 archive_url() {
-    awk '{ if ($2 ~ /^\[/) print $3; else print $2; exit }' "$ARCHIVE_LIST"
+    awk '$1 == "deb" { if ($2 ~ /^\[/) print $3; else print $2; exit }' "$ARCHIVE_LIST"
 }
 archive_suite() {
-    awk '{ if ($2 ~ /^\[/) print $4; else print $3; exit }' "$ARCHIVE_LIST"
+    awk '$1 == "deb" { if ($2 ~ /^\[/) print $4; else print $3; exit }' "$ARCHIVE_LIST"
 }
 
 # A build-time archive address: the chroot-only list is rewritten to it, so
