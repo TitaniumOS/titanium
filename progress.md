@@ -56,6 +56,7 @@ upstream, and pushed with the identity migration on top.
 | icons | icons | titanium-icon-theme | Theme name `Titanium` |
 | wallpapers | wallpapers | titanium-wallpapers | `/usr/share/backgrounds/titaniumos` |
 | plymouth-theme | plymouth-theme | titanium-plymouth-theme | The boot animation, GRUB theme, silent-boot defaults |
+| .github | .github | — | The reusable CI workflow every component builds with, and the organization's community health files |
 | titaniumos.github.io | — | — | The deployed website (this repository's `website/` is the source of truth) |
 
 Third-party dependencies that stay third-party (not forked): Skia, PDFium,
@@ -156,8 +157,11 @@ Done, in this workspace, committed:
   `upload/`, `skills/`, the outer Git repository) preserved and the
   workspace re-dedicated under `workspace/` (excluded from the outer
   repository so the component repositories are never submodules).
-- All 27 repositories created under TitaniumOS and pushed, each with the
-  complete imported upstream history plus the identity migration commit.
+- All 28 repositories created under TitaniumOS and pushed, each with the
+  complete imported upstream history plus the identity migration commit
+  (the 26 component repositories seeded from their Cutefish upstreams,
+  `.github` with the reusable build workflow, and the website's
+  `titaniumos.github.io`).
 - The identity migration across ~3 600 files / ~17 000 references,
   attribution preserved (verified: zero remaining non-attribution
   references in every repository).
@@ -243,10 +247,13 @@ done.
 ## Known defects and outstanding work
 
 - **Compile verification of the whole ecosystem has not run.** The identity
-  migration is mechanical, but the first CI package build is also the first
-  compile of the migrated tree; failures there are expected to be small
-  (missed renames in generated code, vendor paths) and should be fixed in
-  the component repositories and re-pushed.
+  migration is mechanical, and every component repository carries its own
+  build workflow (the reusable `titaniumos/.github` one, with ccache and
+  Skia caching, that upstream used for the same purpose), which will run on
+  the next push to each; the first package build is also the first compile
+  of the migrated tree. Failures there are expected to be small (missed
+  renames in generated code, vendor paths) and should be fixed in the
+  component repositories and re-pushed.
 - **Runtime and physical verification: none.** Nothing has been booted, on
   hardware or in a VM. The boot theme, the live session, the silent boot,
   the installer and the hardware coverage are all build-time analysis;
