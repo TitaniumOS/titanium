@@ -70,7 +70,11 @@ if ! ls config/archives/*.deb >/dev/null 2>&1; then
         echo "Error: the committed archive keyring is missing: $keyring" >&2
         exit 1
     }
+    # apt verifies signatures as its unprivileged _apt user: the keyring
+    # must be world-readable along its whole path.
+    chmod 755 "$work"
     cp "$keyring" "$work/$ARCHIVE_KEYRING"
+    chmod 644 "$work/$ARCHIVE_KEYRING"
     printf 'deb [signed-by=%s/%s] %s %s main\n' \
         "$work" "$ARCHIVE_KEYRING" "$(archive_url)" "$(archive_suite)" \
         > /etc/apt/sources.list.d/titanium-keyring-fetch.list
