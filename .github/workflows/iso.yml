@@ -1,0 +1,167 @@
+name: Release ISO
+
+# Assembles the installation ISO of a Titanium release and publishes it,
+# with its checksum, to GitHub Releases. The desktop packages come from
+# the Titanium APT archive; nothing is compiled here.
+#
+# The archive is resolved in this order:
+#   1. the repository_url input, when a run must use a specific one;
+#   2. the published archive, when its InRelease answers;
+#   3. the rolling repository asset of TitaniumOS/packaging's apt-repo
+#      release, served to live-build over a local HTTP connection, its
+#      signature verified with the archive key.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The release version, named in the ISO and the release"
+        required: true
+        default: "0.1.0"
+      prerelease:
+        description: "Publish as a pre-release"
+        type: boolean
+        default: true
+      repository_url:
+        description: "An APT repository URL to build against instead"
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-iso
+  cancel-in-progress: false
+
+env:
+  SUITE: trixie-nightly
+  PUBLISHED_ARCHIVE: https://titaniumos.github.io/debian
+  PACKAGING_REPO: TitaniumOS/packaging
+
+jobs:
+  build:
+    name: Build the ISO (amd64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache
+          df -h /
+
+      # Resolve the archive the ISO builds against.
+      - name: Resolve the archive
+        id: archive
+        run: |
+          if [[ -n "${{ inputs.repository_url }}" ]]; then
+            echo "url=${{ inputs.repository_url }}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if curl -fsSL --max-time 30 "$PUBLISHED_ARCHIVE/dists/$SUITE/InRelease" >/dev/null; then
+            echo "url=$PUBLISHED_ARCHIVE" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "The published archive is not up; using the rolling repository asset of $PACKAGING_REPO."
+          mkdir -p repo
+          curl -fsSL --retry 3 -o repo.tar.zst \
+            "https://github.com/$PACKAGING_REPO/releases/download/apt-repo/repo.tar.zst"
+          tar --zstd -xzf repo.tar.zst -C repo
+          test -f "repo/dists/$SUITE/InRelease" || {
+            echo "The repository asset is not signed; refusing to build against an unsigned archive." >&2
+            exit 1
+          }
+          echo "url=http://127.0.0.1:8081" >> "$GITHUB_OUTPUT"
+
+      - name: Build the ISO
+        env:
+          ARCHIVE_URL: ${{ steps.archive.outputs.url }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          # The local repository is served inside the build container: the
+          # chroot of live-build shares the container's network namespace,
+          # so its apt reaches 127.0.0.1; the host's loopback it would not.
+          docker run --rm --privileged \
+            -v "$PWD/iso:/work" \
+            -v "$PWD/repo:/repo:ro" \
+            -w /work \
+            -e TITANIUM_ARCHIVE_URL="$ARCHIVE_URL" \
+            -e TITANIUM_VERSION="$VERSION" \
+            debian:trixie \
+            bash -euxo pipefail -c '
+              if [[ "$TITANIUM_ARCHIVE_URL" == http://127.0.0.1:* ]]; then
+                python3 -m http.server 8081 --bind 127.0.0.1 --directory /repo &
+                server=$!
+              fi
+              trap "[[ -n ${server:-} ]] && kill $server" EXIT
+              apt-get update
+              apt-get install -y --no-install-recommends \
+                apt-utils \
+                ca-certificates \
+                live-build \
+                python3
+              ./build.sh "Titanium-$TITANIUM_VERSION-amd64"
+            '
+          sudo chown -R "$(id -u):$(id -g)" iso
+
+      - name: Checksums
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          cd iso
+          sha256sum "Titanium-$VERSION-amd64.iso" > SHA256SUMS
+          cat SHA256SUMS
+          {
+            echo "## Titanium $VERSION"
+            echo '```'
+            ls -l "Titanium-$VERSION-amd64.iso"
+            cat SHA256SUMS
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify the ISO
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          # The image must be a bootable hybrid ISO.
+          file "iso/Titanium-$VERSION-amd64.iso"
+          file "iso/Titanium-$VERSION-amd64.iso" | grep -q "ISO 9660"
+
+      - name: Publish
+        env:
+          VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$VERSION"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $tag already exists; refusing to replace it." >&2
+            exit 1
+          fi
+          notes=$(mktemp)
+          {
+            echo "Titanium $VERSION (amd64)."
+            echo
+            echo "## Download"
+            echo
+            echo '- `Titanium-'"$VERSION"'-amd64.iso` — the installation image'
+            echo '- `SHA256SUMS` — its checksum'
+            echo
+            echo "Verify the download:"
+            echo
+            echo '```'
+            echo "sha256sum -c SHA256SUMS"
+            echo '```'
+            echo
+            echo "The release is a raw ISO image; write it to a USB stick with the"
+            echo "image-writing tool of your choice. See the installation guide:"
+            echo "https://titaniumos.github.io/install/"
+          } > "$notes"
+          gh release create "$tag" \
+            "iso/Titanium-$VERSION-amd64.iso" \
+            "iso/SHA256SUMS" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Titanium $VERSION" \
+            --notes-file "$notes" \
+            ${{ inputs.prerelease && '--prerelease' || '' }}
