@@ -38,7 +38,7 @@ upstream, and pushed with the identity migration on top.
 | titanium-core | cutefish-core | titanium-core | The session supervisor and system services (`titanium-services`) |
 | titanium-dm | cutefish-dm | titanium-dm | The display manager |
 | titanium-installer | cutefish-installer | titanium-installer | The native installer |
-| titanium-webkit | cutefish-webkit | — | The WebKit port, **kept in reserve**: no component depends on it, so it is neither built nor shipped (see below) |
+| titanium-webkit | cutefish-webkit | — | The WebKit port, **kept in reserve**: no component depends on it (audited), so it is neither built nor shipped |
 | titanium-computer-use | cutefish-computer-use | titanium-computer-use | The MCP agent-control server (Rust) |
 | settings | settings | titanium-settings | System Settings |
 | filemanager | filemanager | titanium-filemanager | Files |
@@ -59,14 +59,15 @@ upstream, and pushed with the identity migration on top.
 | .github | .github | — | The reusable CI workflow every component builds with, and the organization's community health files |
 | titaniumos.github.io | — | — | The deployed website (this repository's `website/` is the source of truth) |
 
-Third-party dependencies that stay third-party (not forked): Skia, PDFium,
-libghostty-vt (released tarballs, packaged as `titanium-ghostty-vt` under
-its own library names), Debian's everything. Debian packages none of these,
-so each is fetched pinned — Skia and PDFium by revision from their
-git upstreams, libghostty-vt by checksum- and signature-verified release
-tarballs built with a pinned, verified Zig. That audit stands: compiling
-them remains necessary, but each is compiled once per input change and
-reused thereafter.
+**Third-party dependency audit** (the mandate's section 7): Debian
+packages none of Skia, PDFium or libghostty-vt, and no trustworthy
+compatible prebuilt binaries of them exist for this stack — each is
+therefore fetched pinned and verified (Skia and PDFium by exact git
+revision, libghostty-vt by SHA-256-checked, minisign-verified release
+tarballs built with a pinned, checksum-verified Zig), compiled once per
+input change and reused thereafter through the package fingerprints. The
+Web rendering question is settled by removal: nothing needs it (see
+below). No Cutefish binary archive is depended on anywhere.
 
 ## Architecture decisions
 
@@ -113,17 +114,20 @@ reused thereafter.
   packages it builds against; each project also has a build fingerprint
   covering its source revision and its dependencies' fingerprints. CI
   computes the manifest, restores every fingerprint-matching package from
-  the last published snapshot and compiles only the rest — so a Calculator
-  change rebuilds Calculator and the metapackage, while a toolkit ABI
-  change rebuilds everything that links it. Nothing rebuilds when no
-  input changed; scheduled full rebuilds are gone.
+  the last published snapshot (or, before anything is published, from the
+  artifacts of an interrupted build) and compiles only the rest — a
+  Calculator change rebuilds Calculator and the metapackage, while a
+  toolkit ABI change rebuilds everything that links it. A push that
+  changes no input builds nothing (proven in CI: two such runs skipped
+  every job). Scheduled full rebuilds are gone; `force_rebuild` exists for
+  explicit full rebuilds.
 - **Publication is signed-first, mandatory**: the pipeline builds →
   assembles → signs → verifies the signature against the committed
   keyring and the expected fingerprint → verifies the package set
   resolves → installs the desktop in a clean system → deploys Pages →
   publishes the snapshot → verifies the deployed archive through normal
   APT. Without `APT_SIGNING_KEY` the run fails; an unsigned repository is
-  never published.
+  never published or consumed.
 - **WebKit is excluded**: the audit found no Debian dependency, transitive
   dependency, CMake reference, linkage or source-level use of the custom
   port in any required component (the only matches outside its own
@@ -137,10 +141,14 @@ reused thereafter.
   and ISO; the source stays portable.
 - **ISO ownership**: the live-build configuration lives in the distribution
   repository (`titanium/iso`), not in `packaging`; the ISO consumes
-  published packages and never compiles the desktop. Its archive list is
-  `titanium.list.chroot` — chroot-only, so no build-time address reaches
-  the installed system, whose Titanium source is the metapackage's
-  `titanium.sources` pointing at the public archive.
+  published packages and never compiles the desktop. Its archive source is
+  the chroot-only `config/archives/titanium.list.chroot`, verified with
+  the keyring package that live-build `dpkg -i`-installs into the chroot
+  before the first apt update (`config/archives/*.deb`, fetched from the
+  archive by `iso/build.sh`, apt-verified against the keyring committed in
+  the repository); live-build removes the list again once the packages are
+  installed, and the installed system's Titanium source is the deb822 file
+  the `titanium-desktop` metapackage ships, Signed-By the same keyring.
 - **Update architecture**: upstream's PackageKit path unchanged; installed
   systems use Debian's repositories plus Titanium's archive through the
   sources file the `titanium-desktop` metapackage ships.
@@ -209,21 +217,22 @@ tightly-cropped transparent frames at 30 fps (the introduction, played
 once, rasterized from the real Inter ExtraLight outlines) plus a native
 script animation of the indicator, scaled from the 1920×1080 design by
 display height. No browser, JS, Python, Lottie or font at boot, no
-artificial startup delay.
+artificial startup delay. The ISO includes the theme package; whether it
+renders correctly on real hardware is unverified (below).
 
 ## Implementation status
 
-Implemented, committed and pushed (this session, "infrastructure
-correction and first build"):
+### Implemented, committed and pushed (this session: infrastructure
+### correction and first build)
 
-- **Signing key rotation and secret configuration** (see above);
-  the keyring package bumped to 1.1, the ISO's chroot keyring replaced,
+- **Signing key rotation and secret configuration** (see above); the
+  keyring package bumped to 1.1, the ISO's committed keyring replaced,
   every fingerprint reference updated (packaging README, website download
   page, this record). No private key material exists in any tracked file
   or workspace archive (audited).
-- **GitHub-only distribution** in `TitaniumOS/packaging`
-  (commit `8dfbf61`): the new `Build packages` workflow — plan, build,
-  repository, install, deploy, snapshot, verify — with the mandatory
+- **GitHub-only distribution** in `TitaniumOS/packaging` (commit `8dfbf61`
+  and its fixes through `ee969cd`): the `Build packages` workflow — plan,
+  build, repository, install, deploy, snapshot, verify — with the mandatory
   signing and publication order, Pages deployment through the built-in
   token (Pages enabled on the repository through the API, source
   `workflow`), versioned `packages-<build>` snapshot releases with
@@ -234,7 +243,8 @@ correction and first build"):
   (versions, fingerprints, dependency-chained manifest),
   `debian/fingerprint.sh` (the plan job's entry point),
   `debian/commits.sh` (revision resolution), `debian/toolchain.sh` +
-  `debian/build-env.txt` (pinned toolchain fingerprint),
+  `debian/build-env.txt` (pinned toolchain fingerprint:
+  `debian@sha256:3cda3ca4…`),
   `debian/build.sh --resume` (restore-and-skip), `debian/publish.sh`
   `--key`/`--manifest`/flat-directory support. Verified locally: an
   unchanged tree reuses all 27 packages; a Calculator packaging change
@@ -245,74 +255,107 @@ correction and first build"):
   validation asserts `titanium-webkit` is absent, and the website/docs no
   longer claim a web engine in the initial distribution. The
   `TitaniumOS/titanium-webkit` repository is untouched and dormant.
-- **ISO consumers** in `TitaniumOS/titanium` (commit `cf12434`): the
-  release workflow consumes the canonical Pages archive (or an explicit
-  repository URL input) and fails explicitly when the archive is not
-  published — the localhost serving fallback is gone; the archive list is
-  `titanium.list.chroot` (never persisted into the installed system);
-  the new keyring is in the chroot includes; the website (fingerprint,
-  archive address, WebKit wording, evergreen release note) and the
-  documentation (architecture, ISO README, main README) are updated.
+- **ISO consumers** in `TitaniumOS/titanium` (commits `cf12434` through
+  `f1c41a5`): the release workflow consumes the canonical Pages archive
+  (or an explicit repository URL input) and fails explicitly when the
+  archive is not published — the localhost serving fallback is gone; the
+  archive source and keyring ride live-build's own mechanisms
+  (`.list.chroot` + the `config/archives/*.deb` keyring package
+  `dpkg -i`-installed before the first update), and nothing build-time
+  reaches the installed system; the website (fingerprint, archive
+  address, WebKit wording, evergreen release note) and the documentation
+  (architecture, ISO README, main README) are updated.
 - `WEBSITE_DEPLOY_TOKEN` configured as a secret of `TitaniumOS/titanium`
-  (the token the website workflow needs to push deployments); the site
-  repository's daily scheduled pull remains the fallback.
+  for push-triggered site deployment; the site repository's daily
+  scheduled pull remains the fallback.
 
-## Build evidence and publication status
+### Compiled, validated, published — with evidence
 
-Honest state at the time of writing:
+- **Every package compiled.** `TitaniumOS/packaging` run 46493968017
+  ("Build packages", started 2026-11-30 19:19 UTC, ~65 min of compilation)
+  built all 27 packages for amd64 in dependency order inside the pinned
+  Debian 13 container — the first actual compilation of the migrated
+  ecosystem, Skia included. Defects found and fixed on the way (each
+  committed and pushed): a missing directory creation, snapshot
+  tree/tarball naming, two `debian/rules` shebangs Linux cannot execute,
+  missing payload directories for the native packages, the release
+  package's missing install file, restored packages missing the pool, a
+  manifest that could make a no-change push skip a build whose packages
+  did not exist, and a verification container without CA certificates.
+- **The archive is signed, deployed and publicly verified.**
+  `https://titaniumos.github.io/packaging` serves the `trixie-nightly`
+  suite: 27 binary packages plus sources, **78 MB total (81,602,869
+  bytes; pool 78 MB)** — far inside GitHub Pages' 1 GiB limit. The
+  signature chain was verified in CI against the committed keyring and
+  the expected fingerprint, the package set resolved, and the desktop
+  installed in a clean system from the signed archive (CI install job).
+  The final CI verify step of that run failed on a missing
+  `ca-certificates` in its container (fixed for future runs); the
+  deployed archive itself was then verified independently with normal
+  APT from a clean environment: `apt-get update` against the public URL
+  with the committed keyring, full clean-system resolution ending in
+  `Conf titanium-desktop (1.0+tc59ad2e3 Titanium:trixie-nightly [all])`,
+  and a checksum-verified `titanium-archive-keyring` download.
+- **Snapshot published.** Release `packages-20261130191942` of
+  `TitaniumOS/packaging`: `pool.tar.zst` (81,394,942 bytes), `dists.tar.zst`
+  (87,740 bytes), `manifest.tsv` (the build's fingerprints) and
+  `SHA256SUMS`, with build-provenance attestation. Later builds restore
+  fingerprint-matching packages from it.
+- **The first ISO is built and published.** `TitaniumOS/titanium` release
+  `v0.1.0` (pre-release): `Titanium-0.1.0-amd64.iso` — a raw hybrid
+  ISO 9660 image of **1,511,817,216 bytes (1.41 GiB)**, under GitHub's
+  2 GiB per-asset limit — and `SHA256SUMS`
+  (`118f0074fae1fc76564a132a06822d7735326ff64243e47c59b25853f457f759`).
+  The ISO consumes the canonical signed Pages archive; nothing was
+  compiled in its assembly; the installed system receives the metapackage
+ 's public APT source, `Signed-By` the keyring package. ISO assembly
+  defects found and fixed: the chroot keyring timing (live-build installs
+  `config/archives/*.deb` before the first update — the designed
+  mechanism), a source-definition conflict between the build-time list
+  and the metapackage's file (solved by making both verify through the
+  same keyring path, empirically confirmed to coexist as benign
+  duplicates), the list parser, and keyring file permissions for apt's
+  unprivileged verification user.
+- **The website is deployed** (live at https://titaniumos.github.io,
+  reviewed page by page) and already carries the new fingerprint, the
+  archive's address and the no-browser wording.
 
-- **The first real package build is running.**
-  `TitaniumOS/packaging` run 46465204123 ("Build packages", push
-  `8dfbf61`, started 2026-11-30 16:43 UTC) — the first actual compilation
-  of the migrated ecosystem. The Plan job succeeded: no published
-  repository existed, 23 git revisions resolved, the manifest computed 27
-  projects, `changed=true`, nothing reusable. The Build (amd64) job
-  (full compilation, including the pinned Skia) was in progress when
-  this was written. **Until it completes, no package has been proven to
-  compile.**
-- **No archive is published yet, no snapshot exists, no ISO is built.**
-  The pipeline deploys the archive to Pages and publishes the snapshot
-  only after signing, verification and the clean-system install check
-  pass; the ISO workflow runs only against the published archive.
-- The website is deployed and verified (live at
-  https://titaniumos.github.io, reviewed page by page); its new content
-  (this session's fingerprint and wording changes) deploys through the
-  push workflow now that its token secret is configured.
-- The boot theme is generated and verified against its design
-  (frame-by-frame pixel audit); Plymouth has not rendered it outside
-  that analysis — physical verification pending.
+### Not verified (stated plainly)
+
+- **Physical verification: none.** Nothing has been booted, on hardware
+  or in a VM. The boot animation (Plymouth has not rendered it outside
+  its design audit), the live session (including the 150 s
+  startup-race timeouts — a race mitigation, not a proven root-cause
+  fix), the silent boot, the installer, and the hardware coverage are
+  build-time analysis only; physical verification is the owner's, per
+  the mandate. The first ISO exists precisely so it can happen.
+- The CI "verify the public archive" job has not yet run green after its
+  ca-certificates fix (a no-change push skips every job by design); the
+  archive it would check was verified manually as described above, and
+  the job will exercise itself on the next package publication.
 
 ## Infrastructure requirements
 
 None outstanding. `APT_SIGNING_KEY` is configured (the only secret the
 package pipeline needs); GitHub Pages is enabled on `TitaniumOS/packaging`
 with the Actions source; `WEBSITE_DEPLOY_TOKEN` is configured. The
-fine-grained PAT used for this work has proven sufficient for secret
-creation, Pages configuration, workflow dispatch and release publication.
+fine-grained PAT used for this work handled secret creation, Pages
+configuration, workflow dispatch and release publication throughout.
 
 ## Known defects and outstanding work
 
-- **Compile verification of the whole ecosystem is in its first run.**
-  The identity migration is mechanical; the first build is also the first
-  compile of the migrated tree, and small failures (missed renames in
-  generated code, vendor paths) are expected to surface. They will be
-  fixed in the component repositories and re-pushed; the incremental
-  pipeline then rebuilds only the affected scope.
-- **Runtime and physical verification: none.** Nothing has been booted, on
-  hardware or in a VM. The boot theme, the live session (including the
-  150 s startup-race timeouts — a race mitigation, not a proven root-cause
-  fix), the silent boot, the installer and the hardware coverage are all
-  build-time analysis; physical verification is the owner's.
-- The `cutefish-ghostty-vt` → `titanium-ghostty-vt` pin fetch is exercised
-  by the running build (minisign + pinned Zig in CI) — unproven until it
-  passes.
 - The rolling Pages archive holds one version per package by design;
-  older versions live in the `packages-*` snapshot releases. Page-size
-  headroom is checked per publish (the workflow reports and enforces the
-  1 GiB Pages limit); the first build's measured sizes will be recorded
-  here once it publishes.
-- The website's download page will name the first release once the ISO
-  exists.
+  older versions live in the `packages-*` snapshot releases. At the
+  current 78 MB there is ample headroom under the 1 GiB deployment
+  limit; the workflow measures and enforces it on every publish.
+- The website's download page honestly presents the v0.1.0 pre-release;
+  when the owner has physically verified an installation, the page and
+  the release's pre-release flag should be revisited together.
+- arm64: source stays portable; building and distributing it again is
+  future work with its own verification.
+- The `titanium-computer-use` agent server is packaged but its runtime
+  behavior on a live desktop is unverified, like everything else
+  physical.
 
 ## Resuming work
 
