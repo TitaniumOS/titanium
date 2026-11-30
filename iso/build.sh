@@ -42,10 +42,10 @@ ARCHIVE_LIST="config/archives/titanium.list.chroot"
 ARCHIVE_KEYRING="titanium-archive-keyring.gpg"
 
 archive_url() {
-    awk '{ for (i = 1; i <= NF; i++) if ($1 == "deb") { print $2; exit } }' "$ARCHIVE_LIST"
+    awk '{ if ($2 ~ /^\[/) print $3; else print $2; exit }' "$ARCHIVE_LIST"
 }
 archive_suite() {
-    awk '{ for (i = 1; i <= NF; i++) if ($1 == "deb") { print $4; exit } }' "$ARCHIVE_LIST"
+    awk '{ if ($2 ~ /^\[/) print $4; else print $3; exit }' "$ARCHIVE_LIST"
 }
 
 # A build-time archive address: the chroot-only list is rewritten to it, so
@@ -53,9 +53,9 @@ archive_suite() {
 # the installed system keeps the public source the metapackage ships.
 if [[ -n "${TITANIUM_ARCHIVE_URL:-}" ]]; then
     suite="$(archive_suite)"
-    url="$(archive_url)"
     echo "Building against $TITANIUM_ARCHIVE_URL (suite $suite) instead of the published archive."
-    sed -i "s|$url|$TITANIUM_ARCHIVE_URL|" "$ARCHIVE_LIST"
+    printf 'deb [signed-by=/usr/share/keyrings/titanium-archive-keyring.gpg] %s %s main\n' \
+        "$TITANIUM_ARCHIVE_URL" "$suite" > "$ARCHIVE_LIST"
 fi
 
 # The archive's keyring package, for live-build to install into the chroot
