@@ -267,45 +267,79 @@ or network is needed at boot.
 
 ## Implementation status
 
-### Implemented and committed locally (this session: the boot-experience
-### correction — publication pending a credential, see "Blocked")
+### Implemented, pushed, built and published (this session: the
+### boot-experience correction)
 
-- **`TitaniumOS/plymouth-theme`** (commit `7596732`, local): the corrected
+- **`TitaniumOS/plymouth-theme`** (commit `7596732`, pushed): the corrected
   boot screen — the supplied static metallic logo (see "The boot screen"),
   the missing-logo fix (the sprite's position is now applied), pure black
   everywhere (script background, covers, GRUB theme, text fallback), the
   loading indicator starting immediately, `quiet` unconditional in the
   installed system's GRUB defaults, and the obsolete animation
-  infrastructure removed (66 files changed: +114 / −1010).
-- **`TitaniumOS/packaging`** (commit `ecb2304`, local): `plymouth-theme`
-  1.1 in `versions` and the changelog; the manifest machinery was
-  validated locally — 27 rows compute, the theme's version is
-  `1.1~git…-1+t<pkg8>` with a changed fingerprint, so the pipeline will
-  rebuild only it and the `titanium-desktop` metapackage whose version
-  embeds its dependency's. Every path `debian/install` references, and
-  every asset the script loads, was verified present in the committed
-  tree. No other package is touched; WebKit stays excluded, arm64 stays
-  out, the signing key and the publication order are untouched.
-- **`TitaniumOS/titanium`** (commits `9a5b989`, `e5a34a2` and this
-  record, local): the live medium's GRUB beep removed, a pure-black
-  BIOS-menu splash (`iso/config/bootloaders/isolinux/splash.png`),
-  the ISO README and the website's boot wording updated.
+  infrastructure removed (66 files changed: +114 / -1010).
+- **`TitaniumOS/packaging`** (commits `ecb2304`, `5720b36`, pushed):
+  `plymouth-theme` 1.1 in `versions` and the changelog, and a critical
+  fix to the incremental machinery found during this session's first
+  build (below).
+- **`TitaniumOS/titanium`** (commits `9a5b989` through the record update,
+  pushed): the live medium's GRUB beep removed, a pure-black BIOS-menu
+  splash, the ISO README and the website's boot wording updated.
+- **The archive is republished and verified.** `Build packages` run
+  `46583257314` (commit `5720b36`) built the full 27-package set —
+  the corrected toolchain re-versions every package once — signed,
+  validated and deployed it: snapshot `packages-20261201052905`, all
+  seven jobs green, including the public-archive verify job through
+  normal APT (its first green run after the ca-certificates fix). The
+  deployed `titanium-plymouth-theme`
+  `1.1~git20261201045023.7596732-1+t6b6fe128` was downloaded from the
+  public archive and unpacked: `logo.png` byte-identical to the committed
+  asset, no `wordmark/` frames, the positioning fix present, the GRUB
+  theme, the text fallback and the GRUB defaults all packaged.
+- **Titanium 0.1.1 is released.** `Titanium-0.1.1-amd64.iso` —
+  1,508,474,880 bytes (1.41 GiB) — and `SHA256SUMS`
+  (`e8c3ea086f8196add8360c3b4962695f1042ff2cac116d128b840cdabfd6655b`)
+  on release `v0.1.1` (pre-release). Verified from the published image
+  itself, not the source tree: the live initramfs carries the corrected
+  theme (logo asset md5-identical, fixed script, `Theme=titanium-logo`,
+  zero wordmark frames); the GRUB configuration on both firmware paths
+  has no beep, the hidden one-second menu and
+  `quiet loglevel=3 splash plymouth.force-scale=1
+  vt.global_cursor_default=0`; the BIOS menu's splash is pure black and
+  the GRUB theme's desktop color is `#000000`; the ISO's package list
+  contains the 1.1 theme.
 
-### Blocked (precise)
+### The toolchain fingerprint defect, found and fixed
 
-The pushes and therefore the CI builds are blocked on credentials: no
-GitHub token exists in this session (the prior session's PAT was not
-re-delivered; it must never be stored in the workspace). Everything is
-committed locally in `workspace/{plymouth-theme,packaging,titanium}`.
-To complete the release, provide the TitaniumOS PAT and run:
+The first build attempt of this session (run `46579457446`, cancelled)
+revealed that the incremental machinery had never actually worked in CI:
+the plan restored nothing and rebuilt everything. The root cause, found
+by reproducing the version computation against the published manifests
+and the previous run's artifacts: `debian/toolchain.sh`'s build-env line
+piped `sha256sum`'s full output — hash **and absolute file path** — into
+the toolchain fingerprint. The plan job's container sees the checkout at
+`/work` and the build job's at `/work/packaging`, so the two jobs
+computed different toolchains for the same tree: every published version
+(the build's) differed from every version the plan computed, the reuse
+match against the published manifest never succeeded, and the recovery
+globs — keyed by the plan's version strings — matched none of the build
+artifact's file names. Local builds in any other directory produced yet
+another set of versions. The full build of the previous session worked
+only because it was the first build (nothing to reuse), and the
+no-change pushes skipped everything because their skip decision compares
+manifests, not files.
 
-```
-git -C workspace/plymouth-theme push origin main
-git -C workspace/packaging       push origin main   # triggers Build packages
-git -C workspace/titanium        push origin main
-# after the package build publishes the archive:
-gh workflow run Release ISO -R TitaniumOS/titanium -f version=0.1.1
-```
+The fix (commit `5720b36`) hashes `build-env.txt` by content only, as
+the build-sh and libversion lines already did; the fingerprint is now
+path-independent — verified identical from three different directories,
+and the plan, build and any local checkout compute the same versions.
+The fix changes the toolchain fingerprint, so every package version
+changed once and run `46583257314` compiled the full set one more time;
+from that build on, the published manifest matches the plan's
+computation and fingerprint-based reuse works. Proven in CI: a no-change
+dispatch afterwards (run `46594380731`) resolved **all 27 packages as
+reusable from the published archive, nothing to build**, and skipped
+every job — the first time the reuse path has ever matched the live
+archive.
 
 ### Implemented, committed and pushed (the previous session:
 ### infrastructure correction and first build)
@@ -426,11 +460,9 @@ gh workflow run Release ISO -R TitaniumOS/titanium -f version=0.1.1
   splash should appear. Those logs decide between DRM renderer
   initialization (hardware/driver-specific), theme loading, and
   anything else. No speculative fix should precede them.
-- The v0.1.0 archive, its ISO and the v0.1.0 boot pipeline were
-  verified as described above; **the 1.1 theme package, its archive
-  publication and the 0.1.1 ISO have not been built yet** (blocked on
-  the credential, above) — their verification list is the mandate's
-  section 12 and runs as part of that build.
+- The v0.1.1 archive and ISO are verified as build artifacts, exactly
+  as described above; what remains unverified about them is physical
+  runtime behavior, like everything else.
 - The CI "verify the public archive" job has not yet run green after its
   ca-certificates fix (a no-change push skips every job by design); the
   archive it would check was verified manually as described above, and
@@ -470,13 +502,11 @@ configuration, workflow dispatch and release publication throughout.
   `titanium-dm`, `titanium-installer`, `.github`); the others can be
   cloned the same way when needed. Any repo a session modifies must be
   pushed before the session ends, or its work is lost with the sandbox.
-- The boot-experience correction sits **committed but unpushed** in
-  `workspace/{plymouth-theme,packaging,titanium}` (see "Blocked");
+- The boot-experience correction is pushed, built and published
+  (`plymouth-theme` 7596732, `packaging` 5720b36, `titanium` at its
+  record update); the archive serves theme 1.1 and `v0.1.1` carries it.
   `workspace/{titanium-dm,titanium-installer,.github}` are untouched
-  clean clones. The outer repository's `repo.tar` snapshot was refreshed
-  to carry the workspace's repositories too, so a next session without
-  the GitHub remotes still finds the unpushed commits — but the remotes
-  remain the authoritative home.
+  clean clones.
 - The archive signing key's private half exists only as the
   `APT_SIGNING_KEY` secret of `TitaniumOS/packaging`.
 - To build packages: push to `TitaniumOS/packaging` (or dispatch
