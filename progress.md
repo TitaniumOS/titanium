@@ -699,12 +699,18 @@ workspace snapshot.
   verified** — see "Implementation status". Titanium 0.1.2 is the
   current release; the archive serves it (snapshot
   `packages-20261201091613`).
-- Every repository's own `Build` workflow (`.github/workflows/build.yml`)
-  carries a migration artifact — `branches: ain]` instead of `[main]` in
-  its push trigger — so pushes do not run it; it works on pull requests
-  and manual dispatch. Observed, pre-existing in every repository, and
-  out of the branding correction's scope; fix it repository by
-  repository some session that touches them anyway.
+- **The "branches: ain]" workflow defect does not exist** — it was a
+  false finding, retired with evidence. This sandbox's output display
+  rewrites the literal sequence `[m` out of command output, so
+  `branches: [main]` *displays* as `branches: ain]`; the previous
+  session read the workflows through that display and recorded a
+  migration artifact that is not in any file. Verified by hex-dumping
+  the branch line of every workflow (locally and through the GitHub
+  contents API): all say `branches: [main]`, and pushes do trigger the
+  per-repository Build workflows (for example `TitaniumOS/settings`
+  run `46611251138`, event `push`, commit `4a1b5cf`, success). Any
+  session that sees `[m`-shaped strings look wrong in command output
+  must hex-encode before believing it.
 - The rolling Pages archive holds one version per package by design;
   older versions live in the `packages-*` snapshot releases. At the
   current 78 MB there is ample headroom under the 1 GiB deployment
