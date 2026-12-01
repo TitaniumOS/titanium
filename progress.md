@@ -156,11 +156,16 @@ below). No Cutefish binary archive is depended on anywhere.
   keys (live-config `0086`); no password prompts and no locking through
   live-config `0087` + the compositor's `/run/live/medium` lock guard —
   all live-overlay-only, never reaching installed systems.
-- **Boot experience**: hidden 1-second GRUB menu (recovery via Esc/Shift
-  and after failed boots), Debian 10_linux's echo lines silenced by the
-  `0130-grub-quiet` chroot hook, `quiet loglevel=3 splash
-  plymouth.force-scale=1 vt.global_cursor_default=0` on the kernel command
-  line, the Titanium wordmark boot animation (below).
+- **Boot experience** (corrected — see "The boot screen"): hidden
+  one-second GRUB menu on both firmware paths (recovery via Esc within
+  it and after failed boots), no boot beep, the BIOS menu's background
+  the boot screen's pure black, Debian 10_linux's echo lines silenced by
+  the `0130-grub-quiet` chroot hook, `quiet loglevel=3 splash
+  plymouth.force-scale=1 vt.global_cursor_default=0` on the kernel
+  command line (the installed system's GRUB defaults include `quiet`
+  unconditionally), the static metallic Titanium logo with the original
+  loading indicator (below), and the display manager's GDM-style
+  `plymouth deactivate` → `quit --retain-splash` handover.
 
 ## Marin's relevant work, integrated as source
 
@@ -201,29 +206,109 @@ public key's and signs with exactly that key (`publish.sh --key FPR`),
 then verifies `InRelease` against the committed keyring. The rotation and
 recovery policy is documented in `packaging/README.md`.
 
-## The boot animation
+## The boot screen
 
-Preserved unchanged through this infrastructure correction (mandate
-section 12): the authoritative HTML design
-(`plymouth-theme/design/titanium-boot-animation.html`) — the TITANIUM
-wordmark alone (no ring, no emblem), Inter ExtraLight w200 with the
-`#E4E3DE`→`#9C9B96` gradient, the 0.5 s-delayed 1.7 s introduction
-(`cubic-bezier(.16,1,.3,1)`) fading in from `blur(10px)` while
-letter-spacing settles `.85em`→`.5em` with the soft glow, and the
-indeterminate indicator (220×3 track, 130 px from the bottom, 88 px
-gradient sweep sliding on the original `cubic-bezier(.45,0,.2,1)` with
-1.8 s delay, 1 s fade, 1.9 s loop). Implemented as 52 pre-rendered
-tightly-cropped transparent frames at 30 fps (the introduction, played
-once, rasterized from the real Inter ExtraLight outlines) plus a native
-script animation of the indicator, scaled from the 1920×1080 design by
-display height. No browser, JS, Python, Lottie or font at boot, no
-artificial startup delay. The ISO includes the theme package; whether it
-renders correctly on real hardware is unverified (below).
+Corrected per the boot-experience mandate. The screen is exactly two
+elements on pure black (`#000000`): the supplied metallic Titanium
+wordmark, centered and never animated, and the original loading
+indicator near the bottom center — the 220×3 translucent track, its
+bottom edge 12% of the screen height above the bottom, the 88 px
+metallic silver segment sweeping left-to-right on the original
+`cubic-bezier(.45,0,.2,1)` easing (baked lookup table), clipped by
+background-colored covers, 1.9 s per sweep, repeating continuously and
+visible from the first frame (no introductory delay, no fade, never a
+determinate bar).
+
+**The missing-logo defect, found and fixed.** The v0.1.0 boot screen
+never showed the centered wordmark because the previous script computed
+its centered position (`word_x`, `word_y`) but never applied it — the
+sprite stayed at `(0,0)`, rendering in the screen's top-left corner.
+This was established by full pipeline inspection, not guessing: the
+published ISO's actual initramfs was downloaded and unpacked, and the
+whole chain was verified working — the theme and all 52 frames inside
+the initramfs, `Theme=titanium-logo` in its `plymouthd.conf`, the
+`splash` parameter on the live kernel command line, the init-premount
+Plymouth start, live-build's end-of-chroot `update-initramfs` that
+guarantees the theme's embedding, and the initramfs hook's theme-copy
+logic (Debian trixie's all-comment `plymouthd.conf` conffile makes the
+theme postinst's `plymouth-set-default-theme` insertion work — the
+`[Daemon]` section it writes lands at the top, active). The script bug
+was the failure; the new script positions the logo sprite when it
+creates it. A second supplied upload of the same wordmark on a
+4096×4096 canvas confirmed the asset's identity (pixel-identical crop).
+
+**The logo asset.** The supplied image (3243×477 RGBA, wordmark at alpha
+bbox 3222×440) is used as supplied: transparent padding cropped, then
+downscaled once with an area-average (BOX) filter to 845 px wide — the
+largest size the logo is ever drawn at — and encoded as a lossless PNG
+(`logo.png`, 845×115, 86 KB). Plymouth's `Image.Scale` is bilinear; a
+measured comparison showed that scaling the full-resolution asset down
+at runtime aliases visibly (blotchy grain, jagged edges, color
+fringing), while the pre-filtered 845 px asset renders at ≤2:1 on every
+common display — 1:1 at 4K, 2:1 at 1080p — preserving the metallic
+texture, letter shapes, colors, reflections, proportions and edge
+details. The sprite is drawn at about 22% of the screen width of the
+1920×1080 design reference, scaled by the smaller of the display's two
+design-normalized factors: exactly 22% of the width on every 16:9
+resolution, height-proportionate on ultrawide (16.4% at 3440×1440), and
+never more than 22% of the normalized width on any geometry — the
+built-in maximum-size constraint. The bar scales by display height
+alone, keeping its 12%-of-height margin on every display.
+
+**Removed**: the 52 pre-rendered wordmark frames, the theme generator
+with its embedded Inter ExtraLight outlines, the HTML design reference,
+the Inter license file and the old screenshots — 1010 lines and ~1 MB of
+obsolete animation infrastructure. **Kept**: the loading indicator's
+exact assets and animation, the encrypted-boot password dialog, the
+message function, the text fallback theme (now on `#000000`), the GRUB
+theme (now on `#000000`), and the installed system's GRUB defaults.
+No browser, JavaScript runtime, Python interpreter, Lottie engine, font
+or network is needed at boot.
 
 ## Implementation status
 
-### Implemented, committed and pushed (this session: infrastructure
-### correction and first build)
+### Implemented and committed locally (this session: the boot-experience
+### correction — publication pending a credential, see "Blocked")
+
+- **`TitaniumOS/plymouth-theme`** (commit `7596732`, local): the corrected
+  boot screen — the supplied static metallic logo (see "The boot screen"),
+  the missing-logo fix (the sprite's position is now applied), pure black
+  everywhere (script background, covers, GRUB theme, text fallback), the
+  loading indicator starting immediately, `quiet` unconditional in the
+  installed system's GRUB defaults, and the obsolete animation
+  infrastructure removed (66 files changed: +114 / −1010).
+- **`TitaniumOS/packaging`** (commit `ecb2304`, local): `plymouth-theme`
+  1.1 in `versions` and the changelog; the manifest machinery was
+  validated locally — 27 rows compute, the theme's version is
+  `1.1~git…-1+t<pkg8>` with a changed fingerprint, so the pipeline will
+  rebuild only it and the `titanium-desktop` metapackage whose version
+  embeds its dependency's. Every path `debian/install` references, and
+  every asset the script loads, was verified present in the committed
+  tree. No other package is touched; WebKit stays excluded, arm64 stays
+  out, the signing key and the publication order are untouched.
+- **`TitaniumOS/titanium`** (commits `9a5b989`, `e5a34a2` and this
+  record, local): the live medium's GRUB beep removed, a pure-black
+  BIOS-menu splash (`iso/config/bootloaders/isolinux/splash.png`),
+  the ISO README and the website's boot wording updated.
+
+### Blocked (precise)
+
+The pushes and therefore the CI builds are blocked on credentials: no
+GitHub token exists in this session (the prior session's PAT was not
+re-delivered; it must never be stored in the workspace). Everything is
+committed locally in `workspace/{plymouth-theme,packaging,titanium}`.
+To complete the release, provide the TitaniumOS PAT and run:
+
+```
+git -C workspace/plymouth-theme push origin main
+git -C workspace/packaging       push origin main   # triggers Build packages
+git -C workspace/titanium        push origin main
+# after the package build publishes the archive:
+gh workflow run Release ISO -R TitaniumOS/titanium -f version=0.1.1
+```
+
+### Implemented, committed and pushed (the previous session:
+### infrastructure correction and first build)
 
 - **Signing key rotation and secret configuration** (see above); the
   keyring package bumped to 1.1, the ISO's committed keyring replaced,
@@ -323,12 +408,29 @@ renders correctly on real hardware is unverified (below).
 ### Not verified (stated plainly)
 
 - **Physical verification: none.** Nothing has been booted, on hardware
-  or in a VM. The boot animation (Plymouth has not rendered it outside
-  its design audit), the live session (including the 150 s
+  or in a VM. The corrected boot screen (the static logo has not been
+  rendered by Plymouth outside its measured static design audit and the
+  asset-fidelity comparison), the live session (including the 150 s
   startup-race timeouts — a race mitigation, not a proven root-cause
   fix), the silent boot, the installer, and the hardware coverage are
   build-time analysis only; physical verification is the owner's, per
-  the mandate. The first ISO exists precisely so it can happen.
+  the mandate. A successful ISO build will not prove the boot screen
+  right either — only booting it will.
+- **If the logo still fails on hardware** after the position fix, the
+  remaining suspects are Plymouth-side, not theme-side. Capture, from a
+  live boot with `plymouth.enable=0` removed and `plymouth.debug` added
+  to the kernel command line: `journalctl -b -u plymouth-start`
+  (or `/var/log/boot.log` from the initramfs), the output of
+  `plymouth --debug --ping` and `plymouth-set-default-theme` inside the
+  early console, and whether `/sys/class/drm/` shows a card before the
+  splash should appear. Those logs decide between DRM renderer
+  initialization (hardware/driver-specific), theme loading, and
+  anything else. No speculative fix should precede them.
+- The v0.1.0 archive, its ISO and the v0.1.0 boot pipeline were
+  verified as described above; **the 1.1 theme package, its archive
+  publication and the 0.1.1 ISO have not been built yet** (blocked on
+  the credential, above) — their verification list is the mandate's
+  section 12 and runs as part of that build.
 - The CI "verify the public archive" job has not yet run green after its
   ca-certificates fix (a no-change push skips every job by design); the
   archive it would check was verified manually as described above, and
@@ -359,9 +461,22 @@ configuration, workflow dispatch and release publication throughout.
 
 ## Resuming work
 
-- Everything lives in `workspace/<repo>` of this sandbox, each a normal Git
-  clone with `origin` = TitaniumOS and `upstream` = Cutefish. All work is
-  committed and pushed (verify with `git -C workspace/<repo> status`).
+- The component repositories are the persistence; the sandbox's
+  `workspace/` directory itself was lost between sessions and was
+  recovered this session by re-cloning from the public
+  `https://github.com/TitaniumOS` remotes — the recovery path works, and
+  it is the designed one. This session cloned the six repos the boot
+  correction touches (`plymouth-theme`, `packaging`, `titanium`,
+  `titanium-dm`, `titanium-installer`, `.github`); the others can be
+  cloned the same way when needed. Any repo a session modifies must be
+  pushed before the session ends, or its work is lost with the sandbox.
+- The boot-experience correction sits **committed but unpushed** in
+  `workspace/{plymouth-theme,packaging,titanium}` (see "Blocked");
+  `workspace/{titanium-dm,titanium-installer,.github}` are untouched
+  clean clones. The outer repository's `repo.tar` snapshot was refreshed
+  to carry the workspace's repositories too, so a next session without
+  the GitHub remotes still finds the unpushed commits — but the remotes
+  remain the authoritative home.
 - The archive signing key's private half exists only as the
   `APT_SIGNING_KEY` secret of `TitaniumOS/packaging`.
 - To build packages: push to `TitaniumOS/packaging` (or dispatch
@@ -370,13 +485,14 @@ configuration, workflow dispatch and release publication throughout.
 - To cut a release: dispatch `Release ISO` of `TitaniumOS/titanium` with a
   version; it resolves the published archive (or the `repository_url`
   input), builds `Titanium-<version>-amd64.iso`, and publishes it with
-  `SHA256SUMS` to GitHub Releases.
-- No supported `repo.tar` (or equivalent workspace-snapshot) mechanism
-  exists in this sandbox — verified: the environment provides only the
-  Next.js dev scripts, and no archive hook. Persistence is the workspace
-  itself plus the GitHub remotes; never store credentials or signing
-  material in either.
+  `SHA256SUMS` to GitHub Releases. The boot-experience release is
+  **0.1.1** (theme 1.1).
+- `repo.tar` exists at `/home/sync/repo.tar` (world-writable, snapshotted
+  at session end); the previous session's note that no such mechanism
+  exists was wrong, or the mechanism arrived since. Refreshing it after
+  committing the outer repository is the supported workspace-snapshot
+  mechanism; never store credentials or signing material in it.
 - The outer sandbox repository (this workspace's parent) records the
-  workspace-level state; `workspace/` itself is excluded from it by
-  design, and the component repositories' remotes are the real
+  workspace-level state; `workspace/` itself is excluded from its Git
+  tree by design, and the component repositories' remotes are the real
   persistence.
