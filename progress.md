@@ -5,11 +5,11 @@ works, what is blocked and what is outstanding. The repositories, their Git
 histories and their CI runs are the primary record; this file is the index.
 A fresh development session should be able to resume from here alone.
 
-Session: branding and release-identity correction (2026-12-01, published
-as Titanium 0.1.2 and verified from the released image; see
-"Implementation status"). The next session's mandate is the 0.2.0
-milestone — the Titanium Silver design system and the native software
-ecosystem (App Store, graphical package installation, Flatpak, Firefox).
+Session: the Titanium 0.2.0 milestone (2026-12-01) — the Titanium Silver
+design system and the native software ecosystem: the App Store, graphical
+package installation, Flatpak and Flathub, and Firefox ESR as the
+preinstalled, independently removable browser. Published as Titanium
+0.2.0; see "Implementation status".
 
 ## What Titanium is
 
@@ -47,6 +47,7 @@ upstream, and pushed with the identity migration on top.
 | titanium-webkit | cutefish-webkit | — | The WebKit port, **kept in reserve**: no component depends on it (audited), so it is neither built nor shipped |
 | titanium-computer-use | cutefish-computer-use | titanium-computer-use | The MCP agent-control server (Rust) |
 | settings | settings | titanium-settings | System Settings |
+| store | — | titanium-store | The App Store (original Titanium work, no Cutefish upstream): the software catalog and its package operations, through PackageKit and Flatpak |
 | filemanager | filemanager | titanium-filemanager | Files |
 | terminal | terminal | titanium-terminal | The terminal; links `titanium-ghostty-vt` (libghostty-vt pinned by SHA-256 + minisign, its own names) |
 | text-editor | text-editor | titanium-text-editor | |
@@ -146,9 +147,11 @@ below). No Cutefish binary archive is depended on anywhere.
   repository were CSS `-webkit-` prefixes and a dev-only Electron test
   client). `titanium-webkit` is out of `versions` and its packaging is
   removed; the source repository and its history are kept for when
-  something actually needs an embedded web engine. No browser is
-  preinstalled — chromium left the ISO package list; users install one
-  from Debian's or Titanium's repository.
+  something actually needs an embedded web engine. The browser question
+  is settled from 0.2.0 on by Debian's own prebuilt Firefox ESR —
+  recommended by the desktop metapackage and selected explicitly by the
+  ISO's package list, so it is preinstalled yet independently removable —
+  and nothing here compiles a web engine.
 - **AMD64 only** in the active build, indexing, validation, publication
   and ISO; the source stays portable.
 - **ISO ownership**: the live-build configuration lives in the distribution
@@ -163,7 +166,11 @@ below). No Cutefish binary archive is depended on anywhere.
   the `titanium-desktop` metapackage ships, Signed-By the same keyring.
 - **Update architecture**: upstream's PackageKit path unchanged; installed
   systems use Debian's repositories plus Titanium's archive through the
-  sources file the `titanium-desktop` metapackage ships.
+  sources file the `titanium-desktop` metapackage ships. From 0.2.0 the
+  App Store drives the same path — the store and Settings share the
+  framework's `titanium/packagekit` client and the one system PackageKit
+  daemon, so both see the same updates and neither conflicts with the
+  other's transactions.
 - **Live session**: automatic login through `titanium-dm`'s own `[Autologin]`
   keys (live-config `0086`); no password prompts and no locking through
   live-config `0087` + the compositor's `/run/live/medium` lock guard —
@@ -383,8 +390,164 @@ Titanium's identity on the live medium and on every installed system.
 
 ## Implementation status
 
-### Implemented, pushed, built, released and verified (this session:
-### the branding and release-identity correction, published as 0.1.2)
+### Implemented, pushed, built, released and verified (the 0.2.0 milestone:
+### Titanium Silver and the native software ecosystem)
+
+The milestone's mandate — the Silver design system and the native
+software ecosystem — is implemented whole and published as Titanium
+0.2.0:
+
+- **Titanium Silver, the design system** — in the toolkit
+  (`titanium-toolkit` `3ca9056`): the neutral metallic palette
+  replacing the blue-dominant default in `Theme::light()` and
+  `Theme::dark()`, the new `Theme::border` role the separators draw
+  with, accents as a first-class choice with their own readable ink
+  (Titanium Silver appended at index 7 — graphite in light, silver in
+  dark — the default of every unconfigured system, the seven existing
+  indexes keeping their meaning), and the geometry ladder — 4 px small
+  controls, 6 px buttons and fields, 8 px cards, 10 px menus, 12 px
+  windows — that turns the pill-shaped controls softly rectangular
+  while the intentionally circular elements keep their geometry.
+  Adopted across the shell and the window decorations
+  (`titanium-compositor` `00fa22c`), in Qt applications
+  (`qt-plugins` `dc284a8`), in the appearance stack — the framework's
+  client (`9ccae93`), the session's service (`titanium-core`
+  `0c0df55`), the settings portal announcing the accent beside the
+  colour scheme (`xdg-desktop-portal-titanium` `45fe572`) — and in
+  Settings' accent list (`3c96edd`). The glass effects, the blur and
+  the frame-paced animations are untouched by it.
+- **The App Store** — the new `TitaniumOS/store` repository (through
+  `20b98fe`), implemented whole: the catalog merging the system's
+  AppStream metadata with the state PackageKit and the Flatpak
+  installations answer; operations through the package systems
+  themselves — native installs, updates and removals through PackageKit
+  with the session's polkit agent, Flatpaks through the authorized
+  system helper, one of each at a time, cancellable, candidates
+  resolved as APT itself would choose them, removals simulated before
+  anything goes; package files — `.deb`, `.flatpak`, `.flatpakref`,
+  `.flatpakrepo` — opened for inspection before anything installs, a
+  local `.deb` installing only after its lack of a repository's
+  signature is said plainly and confirmed; Flathub offered on the
+  sources page, its configuration and GPG key pinned in the package
+  (`data/flathub.flatpakrepo`), added only through the system helper
+  and only when the user asks; a finished operation announced in the
+  notification centre through `org.freedesktop.Notifications`; and the
+  store's own first-party metainfo. The package-management extensions
+  it builds on are the framework's (`f866e62`) — the PackageKit 1.3
+  result protocol, the catalog and installer requests, and the shared
+  `titanium/packagekit` client Settings' update interface already
+  uses, so the store and Settings coordinate on the one system
+  PackageKit daemon.
+- **The archive's own AppStream catalog (DEP-11)** — `packaging`
+  `20c470d`: `publish.sh` composes the catalog with `appstreamcli`
+  from the metainfo files the pool's packages ship — every first-party
+  application describes itself now, the eleven application
+  repositories plus the store — rasterizes their icons from the
+  Titanium theme, gives every component its package name
+  (`debian/dep11.py`'s map and inject, closing the gap between
+  composed catalogs and Debian package names), and serves it where
+  apt's appstream integration fetches it, so an `apt update` brings
+  the store its own catalog. The repository job verifies the catalog
+  as part of the signed archive.
+- **Firefox ESR, the preinstalled and independently removable
+  browser** — Debian's own prebuilt package; nothing compiles a web
+  engine and the reserved WebKit port stays reserved. The metapackage
+  recommends it and its description states the relationship
+  (`titanium-desktop` 1.2, `packaging` `cd5369c` — corrected from the
+  initial Depends, see below); the ISO's package list selects it
+  explicitly (`titanium` `94e3345`), so the live session — and every
+  system installed from it, the installer copying the live filesystem
+  — ships it while it stays removable on its own; the desktop's
+  mimeapps defaults name it for the web's schemes and documents, and
+  its global-menu integration ships configured.
+- **The 0.2.0 release identity** — `titanium-release` 1.2: `VERSION`,
+  `VERSION_ID` and `PRETTY_NAME` carry 0.2.0; everything else about
+  the identity, and the base's own, is unchanged.
+
+**The build's own defects, found and fixed.** The first 0.2.0 archive
+build (run `46690703019`) died in `build.sh`'s dependency-closure
+handling — the closure is an array and was passed as one argument:
+fixed by `757fadd` ("pass the closure as the array it is"). The second
+(run `46695274426`) compiled fifteen packages in order and died at
+`titanium-store`: its `debian/rules` carried `#!/usr/bin/env bash`
+over make syntax, so bash parsed `%:` as its job-control `fg` builtin
+and `override_dh_auto_test:` as a missing command — exit 127 before
+the store compiled. Fixed by `70dcb99`: the `#!/usr/bin/make -f`
+shebang, the tab-indented recipe and the executable bit every other
+package's rules carries. The recovery run `46704875051` then restored
+the fifteen finished packages fingerprint-identical from the failed
+run's `packages-amd64` artifact and compiled only the rest — the
+store, the applications, `titanium-computer-use`, `titanium-installer`,
+the keyring and the corrected metapackage.
+
+**The one mandate deviation, corrected before the release.**
+`firefox-esr` had landed in `titanium-desktop`'s mandatory `Depends`,
+which would have made the browser unremovable without removing the
+Titanium desktop with it. Corrected by `packaging` `cd5369c`
+(`Depends` → `Recommends`, the description saying so plainly) and
+`titanium` `94e3345` (the ISO's explicit selection), coordinated with
+the recovery build so the published archive and the ISO never carried
+the deviation.
+
+**The publication, with evidence.** The archive build
+(`TitaniumOS/packaging` run `46721599232`, commit `9980b9a`, all seven
+jobs green) recovered the fifteen finished packages of the failure
+chain and compiled the rest; the repository job composed the DEP-11
+catalog, signed the archive, verified the signature against the
+committed keyring and the set's resolution, the install job installed
+the desktop in a clean system from the signed archive, and the verify
+job did the same from the public URL through normal APT. One
+transient platform fault on the way: the first Pages deployment died
+fetching its artifact metadata ("Please re-run the deployment at a
+later time"), and its re-run left a duplicate `github-pages` artifact
+that deploy-pages refuses; deleting the duplicates and re-running the
+failed job deployed cleanly. Snapshot `packages-20261201190159`
+published (pool 81,504,203 bytes).
+
+Verified against the deployed archive itself: `InRelease` carries a
+good signature from the archive key
+(`7A1C 9F9D 27AD 71B1 7CD0 C935 B1C6 B421 18EF 4D7F`), the published
+`titanium-release` answers `VERSION="0.2.0"`, the DEP-11 catalog at
+`dists/trixie-nightly/main/dep11/Components-amd64.yml.gz` describes
+all twelve first-party components — the eleven applications and the
+store — each carrying its package name, and the pool serves the
+corrected metapackage `titanium-desktop 1.2+t5278bdd2`: `firefox-esr`
+in Recommends, not in Depends, with the store and the portal among
+its dependencies.
+
+**Titanium 0.2.0 is released.** `Release ISO` run `46728781751`
+(dispatched with `version: 0.2.0`, Build the ISO ~11 min, success)
+verified the archive's release identity agrees — its check installed
+`titanium-release` through normal APT, signed-by the committed
+keyring, and both said 0.2.0 — and published `v0.2.0` (pre-release,
+per the mandate's physical-verification policy): `Titanium-0.2.0-amd64.iso`
+— 1,619,443,712 bytes (1.51 GiB) — and `SHA256SUMS`
+(`3245549eb6b2120533678fae6b0ba5d5a3c5c0f402f830e3fb76fb565f507431`).
+
+**Verified from the released image itself** (re-downloaded,
+checksum-verified against the published SHA-256, then extracted —
+`iso-inspect/0.2.0/` holds the evidence): `/etc/os-release` is a
+symlink to `../usr/lib/os-release` and answers `NAME="Titanium"`,
+`VERSION="0.2.0"`, `PRETTY_NAME="Titanium 0.2.0"`; the installed dpkg
+status carries 918 packages at exactly the archive's versions —
+`titanium-desktop 1.2+t5278bdd2` (the corrected metapackage),
+`titanium-store 0.1~git20261201164332.20b98fe-1+t20366857`, the
+Silver toolkit `6bfffe9`, framework `43b2f27`, core `f3684c4`,
+compositor `8527204`, Qt plugins `dc284a8`, settings `72c56d2`,
+terminal `ef80bca`, the portal `c2143a6` — and `firefox-esr
+153.8.0esr-1~deb13u1` is preinstalled (Debian's own prebuilt, from
+the ISO's explicit selection), removable on its own under the
+metapackage's Recommends. `xdg-desktop-portal-titanium` ships on the
+image for the first time, closing the 0.1.x gap; flatpak, packagekit
+and appstream are all installed for the store's runtime.
+`/etc/xdg/titanium-mimeapps.list` carries both halves of the
+desktop's defaults — the browser's web schemes and the store's
+package-file types — and `/usr/share/titanium/wordmark.png` extracted
+from the image is byte-identical to the committed master.
+
+### Implemented, pushed, built, released and verified (the previous
+### session: the branding and release-identity correction, published as
+### 0.1.2)
 
 All of the correction above is committed and pushed, at exactly the
 revisions this record listed:
@@ -673,15 +836,19 @@ archive.
   splash should appear. Those logs decide between DRM renderer
   initialization (hardware/driver-specific), theme loading, and
   anything else. No speculative fix should precede them.
-- The v0.1.1 and v0.1.2 archives and ISOs are verified as build
-  artifacts, exactly as described above — 0.1.2 verified from its own
-  released image, all the way to the os-release payloads, the installed
-  package versions and the wordmark bytes; what remains unverified about
-  them is physical runtime behavior, like everything else.
-- The CI "verify the public archive" job has not yet run green after its
-  ca-certificates fix (a no-change push skips every job by design); the
-  archive it would check was verified manually as described above, and
-  the job will exercise itself on the next package publication.
+- The v0.1.x and 0.2.0 archives and ISOs are verified as build
+  artifacts, exactly as described in their sessions' records — 0.2.0
+  verified from its own released image, all the way to the os-release
+  payload, the installed package versions, the DEP-11 catalog, the
+  corrected metapackage relationships and the wordmark bytes; what
+  remains unverified about them is physical runtime behavior, like
+  everything else.
+- The 0.2.0 runtime surfaces — the store's package transactions against
+  a live PackageKit, a Flathub add through the system helper, Firefox
+  opening from the dock and the global menu, Silver's palette on real
+  displays — are verified as source and as build artifacts only.
+  Compilation and publication are not runtime verification; those wait
+  for the physical pass, with everything else.
 
 ## Infrastructure requirements
 
@@ -695,10 +862,17 @@ workspace snapshot.
 
 ## Known defects and outstanding work
 
-- **The branding and release-identity correction is published and
-  verified** — see "Implementation status". Titanium 0.1.2 is the
-  current release; the archive serves it (snapshot
-  `packages-20261201091613`).
+- **Titanium 0.2.0 is the current release** — Silver, the App Store, the
+  DEP-11 catalog and Firefox ESR, published and verified from the
+  released image (see "Implementation status"). The archive serves it.
+- The recovery machinery's own defects, found on the 0.2.0 builds and
+  fixed, are recorded under "Implementation status": the store's
+  `debian/rules` shebang, the artifact copy's source-name assumption
+  (a source's binaries do not carry its name), the flat `restored/`
+  layout the restore did not read, and `fingerprint.sh`'s `changed`
+  decision treating an interrupted build's manifest as satisfying the
+  archive. A no-change push after a green publication still skips
+  every job, as designed.
 - **The "branches: ain]" workflow defect does not exist** — it was a
   false finding, retired with evidence. This sandbox's output display
   rewrites the literal sequence `[m` out of command output, so
@@ -720,11 +894,11 @@ workspace snapshot.
   releases' pre-release flag should be revisited together.
 - arm64: source stays portable; building and distributing it again is
   future work with its own verification.
-- `xdg-desktop-portal-titanium` is built and published in the archive
-  but not installed by the `titanium-desktop` metapackage or the ISO —
-  the live image ships only the generic `xdg-desktop-portal` frontends.
-  The 0.2.0 milestone's portal-integration phase must decide and
-  verify what the portal stack should actually be on the image.
+- `xdg-desktop-portal-titanium` ships from 0.2.0 on: the metapackage
+  depends on it and the ISO installs it with the desktop, closing the
+  0.1.x gap where the archive built it but the image carried only the
+  generic frontends. Its runtime behaviour on hardware is part of the
+  physical verification everything else awaits.
 - The `titanium-computer-use` agent server is packaged but its runtime
   behavior on a live desktop is unverified, like everything else
   physical.
@@ -735,12 +909,27 @@ workspace snapshot.
   pushed and clean at its published revision. Any repo a session modifies
   must be pushed before the session ends, or its work is lost with the
   sandbox.
-- **The 0.1.2 publication is complete** (see "Implementation status"):
-  all four repositories pushed, the archive republished
-  (`packages-20261201091613`, all seven jobs green), and `v0.1.2`
-  released with its ISO and `SHA256SUMS`, verified from the image. A
-  session that finds the archive anywhere else should re-check the
-  GitHub state before acting.
+- **The 0.2.0 publication is complete** (see "Implementation status"):
+  every repository pushed, the archive republished with the corrected
+  metapackage (snapshot `packages-20261201190159`, all seven jobs green),
+  and `v0.2.0` released with its ISO and `SHA256SUMS`, verified from the
+  image. A session that finds the archive anywhere else should re-check
+  the GitHub state before acting.
+- To build packages: push to `TitaniumOS/packaging` (or dispatch
+  `Build packages`); the pipeline reuses everything fingerprint-identical,
+  recovers a failure chain's finished packages from the runs' artifacts
+  (whole sources only — anything partial rebuilds), and rebuilds the
+  rest. `force_rebuild` rebuilds all. A no-change push after a green
+  publication skips every job, as designed; the recovery machinery's
+  own defects of this session (the artifact copy's name assumptions,
+  the flat `restored/` the restore did not read, `fingerprint.sh`'s
+  changed-decision trusting an interrupted run's manifest,
+  `publish.sh`'s silent death on a nameless source) are fixed and
+  recorded above. Note that any change to the packaging tree itself
+  (`build.sh`, `libversion.sh`, `toolchain.sh`, `build-env.txt`,
+  `versions`, the packaging templates) is an input to every package
+  version and legitimately forces a full rebuild — batch packaging
+  changes accordingly.
 - The boot-experience correction is pushed, built and published
   (`plymouth-theme` 7596732, `packaging` 5720b36, `titanium` at its
   record update); the archive serves theme 1.1 and `v0.1.1` carries it.
@@ -754,13 +943,13 @@ workspace snapshot.
   is an input to every package version and legitimately forces a full
   rebuild — batch packaging changes accordingly.
 - To cut a release: dispatch `Release ISO` of `TitaniumOS/titanium` with a
-  version; it resolves the published archive (or the `repository_url`
-  input), verifies the archive's release identity matches, builds
-  `Titanium-<version>-amd64.iso`, and publishes it with `SHA256SUMS` to
-  GitHub Releases. The branding and release-identity release is
-  **0.1.2** (titanium-release/settings/installer 1.1); the next release
-  is **0.2.0** under the milestone mandate (Silver design system, App
-  Store, Flatpak, Firefox).
+  version (the default is now 0.2.0); it resolves the published archive
+  (or the `repository_url` input), verifies the archive's release
+  identity matches, builds `Titanium-<version>-amd64.iso`, and publishes
+  it with `SHA256SUMS` to GitHub Releases. The current release is
+  **0.2.0** (Silver, the App Store, the DEP-11 catalog, Firefox ESR —
+  titanium-release 1.2, the metapackage 1.2); the next release's number
+  is the owner's to set.
 - `repo.tar` exists at `/home/sync/repo.tar` (world-writable, snapshotted
   at session end); the previous session's note that no such mechanism
   exists was wrong, or the mechanism arrived since. Refreshing it after
