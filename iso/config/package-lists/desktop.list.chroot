@@ -1,6 +1,12 @@
 # Desktop
 titanium-desktop
 titanium-computer-use
+# The browser the desktop recommends, selected explicitly: live-build
+# installs without Recommends, so firefox-esr would otherwise be absent
+# from the live session -- and from every system installed from it, the
+# installer copying the live filesystem. As a Recommends of the
+# metapackage it stays independently removable there.
+firefox-esr
 xwayland
 xdg-user-dirs
 
