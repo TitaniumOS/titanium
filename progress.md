@@ -5,9 +5,11 @@ works, what is blocked and what is outstanding. The repositories, their Git
 histories and their CI runs are the primary record; this file is the index.
 A fresh development session should be able to resume from here alone.
 
-Session: branding and release-identity correction (2026-12-01, completed
-in the workspace; publication blocked on access, see "Implementation
-status").
+Session: branding and release-identity correction (2026-12-01, published
+as Titanium 0.1.2 and verified from the released image; see
+"Implementation status"). The next session's mandate is the 0.2.0
+milestone — the Titanium Silver design system and the native software
+ecosystem (App Store, graphical package installation, Flatpak, Firefox).
 
 ## What Titanium is
 
@@ -381,10 +383,11 @@ Titanium's identity on the live medium and on every installed system.
 
 ## Implementation status
 
-### Implemented and committed; publication blocked on access (this
-### session: the branding and release-identity correction)
+### Implemented, pushed, built, released and verified (this session:
+### the branding and release-identity correction, published as 0.1.2)
 
-All of the correction above is committed in the workspace:
+All of the correction above is committed and pushed, at exactly the
+revisions this record listed:
 
 - **`titanium-installer`** `3af8a96` — the raster wordmark widget, the
   wordmark-sized header area, "Welcome"/"Installing…", `logo.svg`
@@ -423,17 +426,59 @@ scaling artifacts; every `.po` passes `msgfmt --check`; the v0.1.1 image
 evidence above came from the published ISO itself, re-downloaded and
 verified against its published SHA-256.
 
-**Blocked: no GitHub credentials exist in this workspace** (the previous
-sessions' PAT was provided in-conversation and never stored). `git push`
-over HTTPS fails with "could not read Username for 'https://github.com'".
-The exact operations waiting on it: push the four repositories
-(`titanium-installer`, `settings`, `packaging`, `titanium`), dispatch
-`Build packages` of `TitaniumOS/packaging` (builds the four, signs,
-publishes the archive), then dispatch `Release ISO` of `TitaniumOS/titanium`
-with `version: 0.1.2` (its new verification step will pass only against
-the freshly published archive), and publish `Titanium-0.1.2-amd64.iso`
-with its `SHA256SUMS`. Nothing else is missing; the sources, packaging
-and release configuration are ready as committed.
+**Published, with evidence.** A PAT was supplied in-conversation (used
+through a credential helper only; never stored, committed or archived):
+
+- **All four repositories pushed** and their remote HEADs verified
+  equal to the intended revisions: `titanium-installer` `3af8a96`,
+  `settings` `4a1b5cf`, `packaging` `4874480` (+ `88ccea6`, see below),
+  `titanium` `fa9aca4`+`2a8a1ea`+`a0655c8`.
+- **The first package build** (`Build packages` run `46611461617`,
+  08:55 UTC) resolved exactly the planned four builds —
+  `titanium-release` 1.1, `settings` 1.1, `titanium-installer` 1.1 and
+  the metapackage — reusing the published 23. Its Build job failed
+  inside `resume()` on a path no earlier run had exercised with real
+  packages: the restored `.deb`s were handed to `apt` as bare relative
+  paths, which `apt` refuses ("Unable to locate package"). Fixed by
+  `packaging` `88ccea6` ("install the restored binaries apt can actually
+  accept") — the restored files are now passed by explicit path.
+- **The republish** (run `46614760876`, started 09:16 UTC, all seven
+  jobs green) rebuilt the full 27-package set — legitimate, not a
+  regression: every package version embeds the packaging tree's own
+  fingerprint (`+t<pkg8>`), so fixing `build.sh` is a dependency change
+  for every package and the plan correctly refused to reuse stale
+  versions. Build 69.5 min, then Repository, Install (clean-system
+  desktop install from the signed archive), Deploy, Verify the public
+  archive (through normal APT) and Publish the snapshot all green.
+  Snapshot `packages-20261201091613` published (pool 81,177,066 bytes).
+  The resume path that failed is now fixed for every future build.
+- **`Release ISO` run `46632369995`** (dispatched with `version: 0.1.2`,
+  11:01 UTC, Build the ISO 10.0 min, success): its new verification step
+  resolved the published archive, installed `titanium-release` through
+  normal APT signed-by the committed keyring, and agreed on 0.1.2.
+- **Titanium 0.1.2 is released:** `v0.1.2` (pre-release) carries
+  `Titanium-0.1.2-amd64.iso` — 1,509,949,440 bytes (1.41 GiB) — and
+  `SHA256SUMS`
+  (`5628cdb04a5f796f710decca2371834add9f7ba17b18854a4bad1f44dd973642`).
+
+**Verified from the released image itself** (re-downloaded, checksum-
+verified against the published SHA-256, then extracted): `/etc/os-release`
+is a symlink to `../usr/lib/os-release` and answers `NAME="Titanium"`,
+`VERSION="0.1.2"`, `PRETTY_NAME="Titanium 0.1.2"`;
+`/usr/lib/os-release.debian` answers `PRETTY_NAME="Debian GNU/Linux 13
+(trixie)"` with `DEBIAN_VERSION_FULL=13.8` — the chroot hook works on the
+real image. The installed `dpkg` status carries `titanium-release`
+`1.1+t1bd4ca74`, `titanium-settings`
+`1.1~git20261201083319.4a1b5cf-1+t8997cf61` and `titanium-installer`
+`1.1~git20261201082452.3af8a96-1+t803c0349` — the corrected sources,
+not the previous versions — and `/usr/share/titanium/wordmark.png`
+extracted from the image is byte-identical
+(`d5fb652e…`) to the committed master in `packaging`. The image's
+package list matches the published archive (the only archive packages
+absent from the live image are the `-dev` package and
+`xdg-desktop-portal-titanium`, which the desktop metapackage does not
+pull in — noted below under outstanding work for the 0.2.0 portal
+integration).
 
 ### Implemented, pushed, built and published (the previous session:
 ### the boot-experience correction)
@@ -628,9 +673,11 @@ archive.
   splash should appear. Those logs decide between DRM renderer
   initialization (hardware/driver-specific), theme loading, and
   anything else. No speculative fix should precede them.
-- The v0.1.1 archive and ISO are verified as build artifacts, exactly
-  as described above; what remains unverified about them is physical
-  runtime behavior, like everything else.
+- The v0.1.1 and v0.1.2 archives and ISOs are verified as build
+  artifacts, exactly as described above — 0.1.2 verified from its own
+  released image, all the way to the os-release payloads, the installed
+  package versions and the wordmark bytes; what remains unverified about
+  them is physical runtime behavior, like everything else.
 - The CI "verify the public archive" job has not yet run green after its
   ca-certificates fix (a no-change push skips every job by design); the
   archive it would check was verified manually as described above, and
@@ -638,24 +685,20 @@ archive.
 
 ## Infrastructure requirements
 
-**A GitHub PAT for the TitaniumOS organization is missing.** The
-workspace holds none (deliberately — credentials are never stored in
-it); the fine-grained PAT the earlier sessions used was supplied in the
-conversation. Pushing the four committed repositories, dispatching the
-`Build packages` and `Release ISO` workflows and publishing the 0.1.2
-release all wait on it. `APT_SIGNING_KEY` remains configured as a
-secret of `TitaniumOS/packaging` and needs nothing; GitHub Pages is
-enabled on `TitaniumOS/packaging` with the Actions source;
-`WEBSITE_DEPLOY_TOKEN` is configured.
+All configured and working. `APT_SIGNING_KEY` remains a secret of
+`TitaniumOS/packaging` (used by the two green publication runs above);
+GitHub Pages is enabled on `TitaniumOS/packaging` with the Actions
+source; `WEBSITE_DEPLOY_TOKEN` is configured. The sessions' PAT is
+supplied in-conversation when needed and used through a temporary
+credential helper; no credentials exist in any repository or the
+workspace snapshot.
 
 ## Known defects and outstanding work
 
-- **The branding and release-identity correction is committed but not
-  published** — see "Implementation status". Four repositories carry
-  unpushed commits that must be pushed, built and released as 0.1.2 as
-  soon as a PAT is available; a session that starts with the archive
-  still at snapshot `packages-20261201052905` and no `v0.1.2` release
-  should pick that up first.
+- **The branding and release-identity correction is published and
+  verified** — see "Implementation status". Titanium 0.1.2 is the
+  current release; the archive serves it (snapshot
+  `packages-20261201091613`).
 - Every repository's own `Build` workflow (`.github/workflows/build.yml`)
   carries a migration artifact — `branches: ain]` instead of `[main]` in
   its push trigger — so pushes do not run it; it works on pull requests
@@ -671,25 +714,27 @@ enabled on `TitaniumOS/packaging` with the Actions source;
   releases' pre-release flag should be revisited together.
 - arm64: source stays portable; building and distributing it again is
   future work with its own verification.
+- `xdg-desktop-portal-titanium` is built and published in the archive
+  but not installed by the `titanium-desktop` metapackage or the ISO —
+  the live image ships only the generic `xdg-desktop-portal` frontends.
+  The 0.2.0 milestone's portal-integration phase must decide and
+  verify what the portal stack should actually be on the image.
 - The `titanium-computer-use` agent server is packaged but its runtime
   behavior on a live desktop is unverified, like everything else
   physical.
 
 ## Resuming work
 
-- The component repositories are the persistence. This session started
-  from the previous session's recovered workspace and cloned every
-  remaining repository (`settings`, `titanium-toolkit`, the applications,
-  `icons`, `wallpapers`, `.github`, the website) so the branding audit
-  could cover them all; they are all clean except the four with this
-  session's commits. Any repo a session modifies must be pushed before
-  the session ends, or its work is lost with the sandbox.
-- **First thing to do when access returns**: push `titanium-installer`
-  (`3af8a96`), `settings` (`4a1b5cf`), `packaging` (`4874480`) and
-  `titanium` (its three commits) — then dispatch `Build packages`, wait
-  for the green run, then dispatch `Release ISO` with `version: 0.1.2`.
-  The ISO workflow's new verification step will fail loudly if the
-  archive was not published first; that is its job.
+- The component repositories are the persistence. Every repository is
+  pushed and clean at its published revision. Any repo a session modifies
+  must be pushed before the session ends, or its work is lost with the
+  sandbox.
+- **The 0.1.2 publication is complete** (see "Implementation status"):
+  all four repositories pushed, the archive republished
+  (`packages-20261201091613`, all seven jobs green), and `v0.1.2`
+  released with its ISO and `SHA256SUMS`, verified from the image. A
+  session that finds the archive anywhere else should re-check the
+  GitHub state before acting.
 - The boot-experience correction is pushed, built and published
   (`plymouth-theme` 7596732, `packaging` 5720b36, `titanium` at its
   record update); the archive serves theme 1.1 and `v0.1.1` carries it.
@@ -697,13 +742,19 @@ enabled on `TitaniumOS/packaging` with the Actions source;
   `APT_SIGNING_KEY` secret of `TitaniumOS/packaging`.
 - To build packages: push to `TitaniumOS/packaging` (or dispatch
   `Build packages`); the pipeline reuses everything fingerprint-identical
-  and rebuilds the rest. `force_rebuild` rebuilds all.
+  and rebuilds the rest. `force_rebuild` rebuilds all. Note that any
+  change to the packaging tree itself (`build.sh`, `libversion.sh`,
+  `toolchain.sh`, `build-env.txt`, `versions`, the packaging templates)
+  is an input to every package version and legitimately forces a full
+  rebuild — batch packaging changes accordingly.
 - To cut a release: dispatch `Release ISO` of `TitaniumOS/titanium` with a
   version; it resolves the published archive (or the `repository_url`
   input), verifies the archive's release identity matches, builds
   `Titanium-<version>-amd64.iso`, and publishes it with `SHA256SUMS` to
   GitHub Releases. The branding and release-identity release is
-  **0.1.2** (titanium-release/settings/installer 1.1).
+  **0.1.2** (titanium-release/settings/installer 1.1); the next release
+  is **0.2.0** under the milestone mandate (Silver design system, App
+  Store, Flatpak, Firefox).
 - `repo.tar` exists at `/home/sync/repo.tar` (world-writable, snapshotted
   at session end); the previous session's note that no such mechanism
   exists was wrong, or the mechanism arrived since. Refreshing it after
