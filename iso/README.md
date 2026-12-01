@@ -33,9 +33,11 @@ both to GitHub Releases.
   catch-all — plus microcode, Mesa, PipeWire and libinput.
 - **The installer**: `titanium-installer`, with the boot loader packages on
   the medium's pool for the installed system.
-- **The boot experience**: the Titanium Plymouth theme (the wordmark and
-  its loading indicator), a hidden one-second GRUB menu with recovery
-  access preserved, quiet kernel output, no blinking cursor.
+- **The boot experience**: the Titanium Plymouth theme (the static metallic
+  logo and its loading indicator on a pure black screen), a hidden
+  one-second GRUB menu with recovery access preserved, a silent boot
+  chain (quiet kernel output, no beep, no blinking cursor) and a direct
+  graphical handover to the display manager.
 
 ## The live session
 
