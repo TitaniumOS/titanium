@@ -16,7 +16,7 @@ on:
       version:
         description: "The release version, named in the ISO and the release"
         required: true
-        default: "0.1.0"
+        default: "0.1.2"
       prerelease:
         description: "Publish as a pre-release"
         type: boolean
@@ -66,6 +66,35 @@ jobs:
           echo "The public archive at $PUBLISHED_ARCHIVE is not up." >&2
           echo "The package pipeline of TitaniumOS/packaging must publish it before a release is cut." >&2
           exit 1
+
+      # The release identity the archive carries must agree with the release
+      # number being cut: titanium-release's os-release is what every
+      # installed system reports as its version, so a release built against
+      # an archive that names another version would misidentify itself. The
+      # packaging repository is the single source of the release value.
+      - name: Verify the archive's release identity
+        env:
+          ARCHIVE_URL: ${{ steps.archive.outputs.url }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          sudo install -m 644 iso/config/archives/titanium-archive-keyring.gpg \
+            /usr/share/keyrings/titanium-archive-keyring.gpg
+          echo "deb [signed-by=/usr/share/keyrings/titanium-archive-keyring.gpg] $ARCHIVE_URL $SUITE main" \
+            | sudo tee /etc/apt/sources.list.d/titanium-release-check.list >/dev/null
+          sudo apt-get update --quiet
+          work="$(mktemp -d)"
+          (cd "$work" && apt-get download titanium-release --quiet)
+          os_release="$(dpkg-deb --fsys-tarfile "$work"/titanium-release_*.deb \
+            | tar -xO ./usr/lib/os-release)"
+          archive_version="$(sed -n 's/^VERSION_ID="\(.*\)"$/\1/p' <<<"$os_release")"
+          echo "The archive's titanium-release identifies Titanium $archive_version."
+          if [[ "$archive_version" != "$VERSION" ]]; then
+            echo "The published archive identifies itself as Titanium $archive_version," >&2
+            echo "not the $VERSION this release would be named. Set titanium-release's" >&2
+            echo "os-release to $VERSION in TitaniumOS/packaging, publish the archive, then" >&2
+            echo "cut the release; or pass the snapshot repository_url of the $VERSION build." >&2
+            exit 1
+          fi
 
       - name: Build the ISO
         env:
