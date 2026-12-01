@@ -5,6 +5,10 @@ works, what is blocked and what is outstanding. The repositories, their Git
 histories and their CI runs are the primary record; this file is the index.
 A fresh development session should be able to resume from here alone.
 
+Session: branding and release-identity correction (2026-12-01, completed
+in the workspace; publication blocked on access, see "Implementation
+status").
+
 ## What Titanium is
 
 An independently maintained desktop Linux operating system derived from the
@@ -78,7 +82,13 @@ below). No Cutefish binary archive is depended on anywhere.
   `ID=titanium`, `ID_LIKE=debian`, `VERSION_CODENAME=trixie` kept for
   Debian compatibility, through the `titanium-release` package's
   dpkg-divert of `/usr/lib/os-release`). Display name "Titanium" (never
-  "Titanium OS").
+  "Titanium OS"). The release identity is separated from the base (see
+  "The branding and release-identity correction"): Titanium's os-release
+  carries the project's own release number, the diverted Debian original
+  at `/usr/lib/os-release.debian` identifies the base, and the shared
+  wordmark `/usr/share/titanium/wordmark.png` — packaged by
+  `titanium-release`, drawn by the installer and Settings — is the one OS
+  mark every program presents.
 - **Identifiers migrated in source**: package and binary names
   (`titanium-*`), D-Bus names and object paths (`org.titanium.*`,
   `/org/titanium/*`), Wayland protocol interfaces (`titanium_shell_v1`,
@@ -265,10 +275,168 @@ theme (now on `#000000`), and the installed system's GRUB defaults.
 No browser, JavaScript runtime, Python interpreter, Lottie engine, font
 or network is needed at boot.
 
+## The branding and release-identity correction
+
+The previous session left two Cutefish fish logos in product surfaces and
+an os-release that assigned Debian's version to Titanium. All of it is
+corrected; the boot experience, the silent boot, the recovery access and
+the live session's behavior are untouched, and the 150 s startup-race
+timeouts stand as they were (the reported boot delay was the VM's, and
+that investigation is withdrawn — this is not a rollback of anything).
+
+**The fish artwork, audited and replaced.** A case-insensitive search for
+"Cutefish" across every component finds nothing — the string migration
+was thorough — so the audit went by asset: every `*logo*`, `*wordmark*`,
+`*brand*` and `*fish*` file in every repository, every SVG/PNG payload,
+the icon theme's app icons, the GRUB theme, the fastfetch logo, the
+greeter and the shell. Two fish remained, both the upstream Cutefish
+emblem: `titanium-installer/data/logo.svg` (the Inkscape original) and
+`settings/src/images/logo.svg` (the blue-gradient fish), each shown as
+the current OS's identity on the installer's welcome and progress
+screens and on Settings' About page. Everything else was already
+Titanium's own (the boot theme's wordmark, the GRUB theme, the fastfetch
+ASCII wordmark, the website's wordmark) or genuine third-party/app
+material (app icons, the Calculator/Terminal/filemanager About dialogs,
+which keep their application identities by design). Both fish files are
+deleted.
+
+**The shared wordmark.** The authoritative artwork is the supplied
+metallic wordmark master (3243×477 RGBA; the second 4096×4096 upload
+crops to a pixel-identical image, re-verified this session). The display
+asset is its exact alpha-bbox crop — 3222×440, no resampling, lettering,
+proportions, metallic texture, colors and edge pixels preserved —
+packaged once, as `/usr/share/titanium/wordmark.png` in `titanium-release`
+1.1, beside the avatars that already live under `/usr/share/titanium/`.
+The installer and Settings both `Depends: titanium-release`, so the
+fingerprint machinery re-versions and rebuilds them when the mark
+changes, and no repository carries an unmanaged copy. The boot theme
+keeps its own pre-filtered 845 px derivative — Plymouth scales bilinearly,
+so that asset is pre-averaged for it — and the packaging README documents
+that both derive from the one supplied master and no repository redraws
+the mark.
+
+**Rendering, not a filename swap.** Both logo widgets were SVG-only
+(`Painter::drawSvg`). The installer's `Picture` now decodes once at
+construction (`Image::fromFile`) and draws through the toolkit's native
+raster path (`Painter::drawImage`, which uploads and caches the copy by
+its pixels and samples with mipmaps when shrinking), fitted whole into
+the view and centred on snapped device pixels. Settings' shared `Picture`
+keeps its SVG path for the icons, sidebar glyphs and previews it has
+always drawn, and gains the same raster path — decoded once, on first
+paint — for everything else; its wallpaper/preview users are unaffected.
+The wordmark areas are wide wordmark areas now, not the fish's square
+emblem boxes: 240×33 on the installer's pages, 200×28 on Settings' About
+page, aspect-fitted inside them at any scale.
+
+**Duplicate headings removed.** The wordmark already reads "Titanium",
+so the decorative text that repeated it is gone: the installer's
+"Welcome to Titanium" became "Welcome" and "Installing Titanium" became
+"Installing…" (the stage text under the bar keeps the real status); the
+Settings About page's separate "Titanium" heading and its "Running on
+Titanium 13" line are removed entirely — no empty rows, no orphaned
+spacing, the layout code and its margins went with them. The success and
+error badges on the installer's result page, the "Titanium Is Installed"
+status, the "Install Titanium" launcher entry and the screen-reader
+names all keep their function. Every catalog (the installer's 19, the
+settings' 19) carries the change in its own language's established
+phrasing, and every one passes `msgfmt --check`.
+
+**The release identity, separated from the base.** Titanium's os-release
+now carries the project's own release — `VERSION="0.1.2"`,
+`VERSION_ID="0.1.2"`, `PRETTY_NAME="Titanium 0.1.2"` — instead of
+Debian's `13`. `NAME="Titanium"`, `ID=titanium`, `ID_LIKE=debian` and
+`VERSION_CODENAME=trixie` are unchanged: the installer resolves its
+live-medium APT suite from `VERSION_CODENAME` (`daemon/installjob.cpp`),
+and the medium's repo is laid out as `trixie`. The Debian base's own
+identity stays where the `titanium-release` diversion puts it —
+`/usr/lib/os-release.debian`, verified populated with Debian's
+`PRETTY_NAME="Debian GNU/Linux 13 (trixie)"` in the published v0.1.1
+image's own squashfs — and the Settings About page now shows a
+"Titanium release" row (its value from Titanium's own os-release, read
+from `/usr/lib/os-release` first, since on older images `/etc/os-release`
+is a stale base snapshot) and a "Base system" row (its value from
+`os-release.debian`'s PRETTY_NAME, shown only when that file exists —
+never an invented value). Kernel and architecture rows were already the
+real running system's. The release number has one source — the os-release
+payload in the packaging repository — and the ISO release workflow now
+verifies it: it downloads the archive's `titanium-release` through normal
+APT, signed-by the committed keyring, and refuses to build a release
+whose number disagrees with the archive's `VERSION_ID`. The next release
+is **0.1.2** under the 0.1.x policy of v0.1.0/v0.1.1.
+
+**The `/etc/os-release` defect, found on the published image.** Verifying
+the diversion on the real v0.1.1 squashfs (re-downloaded and
+checksum-verified against the published SHA-256) exposed a second,
+pre-existing identity defect: live-build's bootstrap copies the base
+distribution's `/usr/lib/os-release` — Debian's, taken before any
+Titanium package exists — to `/etc/os-release` as a plain file with
+`IMAGE_ID=live` appended, and nothing revises it. The live medium, and
+every system installed from it, answered "Debian GNU/Linux 13 (trixie)"
+to everything that reads `/etc/os-release`, while `/usr/lib/os-release`
+said Titanium all along. A chroot hook (`0140-os-release.hook.chroot`,
+which live-build runs after the packages are installed, before its own
+diversion cleanup in `chroot_hacks`) restores what base-files ships:
+`/etc/os-release` as a link to `../usr/lib/os-release`, resolving to
+Titanium's identity on the live medium and on every installed system.
+
 ## Implementation status
 
-### Implemented, pushed, built and published (this session: the
-### boot-experience correction)
+### Implemented and committed; publication blocked on access (this
+### session: the branding and release-identity correction)
+
+All of the correction above is committed in the workspace:
+
+- **`titanium-installer`** `3af8a96` — the raster wordmark widget, the
+  wordmark-sized header area, "Welcome"/"Installing…", `logo.svg`
+  deleted, CMake 1.1, all 20 catalogs updated.
+- **`settings`** `4a1b5cf` — the Picture raster path, the About page
+  wordmark with the "Titanium" heading and "Running on" line removed,
+  "Titanium release"/"Base system" rows, `logo.svg` deleted, the
+  accounts layout test's fixture and the About scenario test's row count
+  updated, CMake 1.1, all 20 catalogs updated.
+- **`packaging`** `4874480` — `titanium-release` 1.1 (the 0.1.2
+  os-release, the `wordmark.png` payload, the install/rules/control
+  updates), `settings`/`titanium-installer` 1.1 changelogs and their
+  `Depends: titanium-release`, the README's release-identity and
+  wordmark documentation.
+- **`titanium`** `fa9aca4` (the release-identity verification in
+  `Release ISO`, default 0.1.2) and `2a8a1ea` (the `/etc/os-release`
+  chroot hook).
+
+Verified locally, with evidence: the packaging plan resolves the whole
+27-package graph (no cycles, changelogs and versions agree) and marks
+exactly four builds — `titanium-release 1.1+tedf39d15`, `settings
+1.1~git20261201083319.4a1b5cf-1+taf488dba`, `titanium-installer
+1.1~git20261201082452.3af8a96-1+t4b31e817` and the metapackage
+`1.0+t65ac8086` — reusing the other 23 published packages; the
+`titanium-release` package assembles with both payloads at exactly
+`/usr/lib/os-release` and `/usr/share/titanium/wordmark.png`
+(dpkg-deb-verified); every changed C++ file — the installer's
+`components.cpp` and `pages.cpp`, the settings' `picture.cpp`,
+`aboutinfo.cpp`, `aboutpage.cpp` and the two updated tests — passes
+`g++ -fsyntax-only -std=c++20` (full semantic analysis, the toolkit's
+and framework's own headers) against the workspace trees;
+`wordmark.png` is byte-identical to the supplied
+master's crop, and a rendered fit at display size is legible on dark and
+light backgrounds (measured contrast and a vision-model check) with no
+scaling artifacts; every `.po` passes `msgfmt --check`; the v0.1.1 image
+evidence above came from the published ISO itself, re-downloaded and
+verified against its published SHA-256.
+
+**Blocked: no GitHub credentials exist in this workspace** (the previous
+sessions' PAT was provided in-conversation and never stored). `git push`
+over HTTPS fails with "could not read Username for 'https://github.com'".
+The exact operations waiting on it: push the four repositories
+(`titanium-installer`, `settings`, `packaging`, `titanium`), dispatch
+`Build packages` of `TitaniumOS/packaging` (builds the four, signs,
+publishes the archive), then dispatch `Release ISO` of `TitaniumOS/titanium`
+with `version: 0.1.2` (its new verification step will pass only against
+the freshly published archive), and publish `Titanium-0.1.2-amd64.iso`
+with its `SHA256SUMS`. Nothing else is missing; the sources, packaging
+and release configuration are ready as committed.
+
+### Implemented, pushed, built and published (the previous session:
+### the boot-experience correction)
 
 - **`TitaniumOS/plymouth-theme`** (commit `7596732`, pushed): the corrected
   boot screen — the supplied static metallic logo (see "The boot screen"),
@@ -470,21 +638,37 @@ archive.
 
 ## Infrastructure requirements
 
-None outstanding. `APT_SIGNING_KEY` is configured (the only secret the
-package pipeline needs); GitHub Pages is enabled on `TitaniumOS/packaging`
-with the Actions source; `WEBSITE_DEPLOY_TOKEN` is configured. The
-fine-grained PAT used for this work handled secret creation, Pages
-configuration, workflow dispatch and release publication throughout.
+**A GitHub PAT for the TitaniumOS organization is missing.** The
+workspace holds none (deliberately — credentials are never stored in
+it); the fine-grained PAT the earlier sessions used was supplied in the
+conversation. Pushing the four committed repositories, dispatching the
+`Build packages` and `Release ISO` workflows and publishing the 0.1.2
+release all wait on it. `APT_SIGNING_KEY` remains configured as a
+secret of `TitaniumOS/packaging` and needs nothing; GitHub Pages is
+enabled on `TitaniumOS/packaging` with the Actions source;
+`WEBSITE_DEPLOY_TOKEN` is configured.
 
 ## Known defects and outstanding work
 
+- **The branding and release-identity correction is committed but not
+  published** — see "Implementation status". Four repositories carry
+  unpushed commits that must be pushed, built and released as 0.1.2 as
+  soon as a PAT is available; a session that starts with the archive
+  still at snapshot `packages-20261201052905` and no `v0.1.2` release
+  should pick that up first.
+- Every repository's own `Build` workflow (`.github/workflows/build.yml`)
+  carries a migration artifact — `branches: ain]` instead of `[main]` in
+  its push trigger — so pushes do not run it; it works on pull requests
+  and manual dispatch. Observed, pre-existing in every repository, and
+  out of the branding correction's scope; fix it repository by
+  repository some session that touches them anyway.
 - The rolling Pages archive holds one version per package by design;
   older versions live in the `packages-*` snapshot releases. At the
   current 78 MB there is ample headroom under the 1 GiB deployment
   limit; the workflow measures and enforces it on every publish.
-- The website's download page honestly presents the v0.1.0 pre-release;
-  when the owner has physically verified an installation, the page and
-  the release's pre-release flag should be revisited together.
+- The website's download page honestly presents the pre-releases; when
+  the owner has physically verified an installation, the page and the
+  releases' pre-release flag should be revisited together.
 - arm64: source stays portable; building and distributing it again is
   future work with its own verification.
 - The `titanium-computer-use` agent server is packaged but its runtime
@@ -493,20 +677,22 @@ configuration, workflow dispatch and release publication throughout.
 
 ## Resuming work
 
-- The component repositories are the persistence; the sandbox's
-  `workspace/` directory itself was lost between sessions and was
-  recovered this session by re-cloning from the public
-  `https://github.com/TitaniumOS` remotes — the recovery path works, and
-  it is the designed one. This session cloned the six repos the boot
-  correction touches (`plymouth-theme`, `packaging`, `titanium`,
-  `titanium-dm`, `titanium-installer`, `.github`); the others can be
-  cloned the same way when needed. Any repo a session modifies must be
-  pushed before the session ends, or its work is lost with the sandbox.
+- The component repositories are the persistence. This session started
+  from the previous session's recovered workspace and cloned every
+  remaining repository (`settings`, `titanium-toolkit`, the applications,
+  `icons`, `wallpapers`, `.github`, the website) so the branding audit
+  could cover them all; they are all clean except the four with this
+  session's commits. Any repo a session modifies must be pushed before
+  the session ends, or its work is lost with the sandbox.
+- **First thing to do when access returns**: push `titanium-installer`
+  (`3af8a96`), `settings` (`4a1b5cf`), `packaging` (`4874480`) and
+  `titanium` (its three commits) — then dispatch `Build packages`, wait
+  for the green run, then dispatch `Release ISO` with `version: 0.1.2`.
+  The ISO workflow's new verification step will fail loudly if the
+  archive was not published first; that is its job.
 - The boot-experience correction is pushed, built and published
   (`plymouth-theme` 7596732, `packaging` 5720b36, `titanium` at its
   record update); the archive serves theme 1.1 and `v0.1.1` carries it.
-  `workspace/{titanium-dm,titanium-installer,.github}` are untouched
-  clean clones.
 - The archive signing key's private half exists only as the
   `APT_SIGNING_KEY` secret of `TitaniumOS/packaging`.
 - To build packages: push to `TitaniumOS/packaging` (or dispatch
@@ -514,9 +700,10 @@ configuration, workflow dispatch and release publication throughout.
   and rebuilds the rest. `force_rebuild` rebuilds all.
 - To cut a release: dispatch `Release ISO` of `TitaniumOS/titanium` with a
   version; it resolves the published archive (or the `repository_url`
-  input), builds `Titanium-<version>-amd64.iso`, and publishes it with
-  `SHA256SUMS` to GitHub Releases. The boot-experience release is
-  **0.1.1** (theme 1.1).
+  input), verifies the archive's release identity matches, builds
+  `Titanium-<version>-amd64.iso`, and publishes it with `SHA256SUMS` to
+  GitHub Releases. The branding and release-identity release is
+  **0.1.2** (titanium-release/settings/installer 1.1).
 - `repo.tar` exists at `/home/sync/repo.tar` (world-writable, snapshotted
   at session end); the previous session's note that no such mechanism
   exists was wrong, or the mechanism arrived since. Refreshing it after
