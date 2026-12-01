@@ -390,6 +390,139 @@ Titanium's identity on the live medium and on every installed system.
 
 ## Implementation status
 
+### Implemented, pushed, built, released and published (this session:
+### the App Store startup-crash correction, published as 0.2.1)
+
+The installed 0.2.0 desktop could install the App Store but not start
+it: `/usr/bin/titanium-store` aborted at launch (`std::bad_alloc`, core
+dumped, ~11 GiB free). The correction is published as Titanium 0.2.1,
+and it is two defects, not one:
+
+- **The catalog's record ownership** (`store` `3bef2c3`, the previous
+  session's work, inherited complete): `Catalog::installedApplications()`
+  collected pointers into `m_localRecords` while still appending to that
+  vector, then sorted through the pointers — with a desktop's worth of
+  locally discovered applications the sort read freed memory (reproduced
+  as a heap-use-after-free under AddressSanitizer by the record-builder
+  tests). The record set is now built by one pure builder
+  (`recordbuilder`) and held by shared ownership: the catalog keeps the
+  authoritative set, every answer hands out `shared_ptr`s, and nothing
+  the window, the pages or an answer still in flight holds can dangle
+  under a refresh or a rebuild. The applications only a desktop entry
+  describes are part of the set — listed, found by their id and opened
+  like every other, which 0.1 could not do at all. The Flatpak worker's
+  thread owns its GLib context for its whole life (made before the
+  thread starts, pushed and popped on the worker itself; the progress
+  replies carry their sink by value).
+- **The Flathub question a machine without Flatpak could not survive**
+  (`store` `e2d155f`, found this session): the sources page, constructed
+  with the window at startup, asks the worker whether Flathub is
+  configured; `hasFlathub` passed a null error pointer to
+  `openInstallation`, and on a machine where the system installation
+  does not exist — a fresh system, before anything installed a Flatpak —
+  the failure wrote through that null pointer on the worker thread and
+  took the whole store down. Present since the store's first release;
+  the catalog correction could not touch it. `openInstallation` now
+  treats the error as optional; the question is answered, never fatal.
+
+**How the second was found:** the fix commit added the window scenario
+tests (the whole window built, answered and torn down through the real
+startup path, headless). All six record-builder tests were green from
+the first run; both window tests segfaulted in CI. Reproduced locally
+against the archive's own binary packages (titanium-toolkit and
+titanium-framework from the published archive in a sysroot, the store
+built from the workspace, the tests run under `dbus-run-session` on a
+machine with no system bus and no Flatpak — the same shape as the CI
+container), and the gdb backtrace named the defect:
+`openInstallation(system=true, error=0x0)` from `hasFlathub`. The same
+run exposed a test defect of the fix itself — the scenario expected
+`Catalog::State::Empty`, but a machine with AppStream metadata of its
+own (the CI machine carries the store's own metainfo, installed by the
+build) answers Ready; the test now asserts the answer, not the machine.
+
+**Test evidence:** all eight tests pass in CI
+(`TitaniumOS/store` run `46746121541`, attempt 3 — attempts 1 and 2
+died at the framework's Pdfium fetch, a googlesource 503 rate-limiting
+the runner network, not code; the same fetch works from elsewhere) and
+locally under AddressSanitizer and UndefinedBehaviorSanitizer with zero
+reports (leak detection off only for fontconfig's own one-time init).
+
+**Packaging defects the pipeline found, fixed as found:**
+
+- The store's `debian/rules` said the package build compiles the store
+  alone but never told CMake: `BUILD_TESTING` defaults on, so the
+  package configure evaluated the tests' GTest requirement with no
+  GTest installed (`packaging` `2c237db`). The configure now passes
+  `-DBUILD_TESTING=OFF` — the same override the installer's rules
+  already carry.
+- The installer's `Build-Depends` never listed `libicu-dev` although
+  its source requires ICU's pkg-config modules; every earlier build hid
+  this because a full rebuild's container had other packages'
+  build-deps install it first. A partial rebuild — exactly what a
+  maintenance release is — surfaced it (`packaging` `50b31be`).
+
+**Publication** (`packaging` `6fccaf7` + the two fixes above): pipeline
+run `46752176829`, all seven jobs green — plan, build, repository
+(signed), install (clean-system validation), deploy, snapshot
+(`packages-20261201214427`), verify (the public archive through normal
+APT). The rebuild was dependency-aware as designed: store,
+titanium-release, titanium-desktop, settings and titanium-installer
+rebuilt (the release identity the latter three build against moved);
+the other 23 packages reused at their published versions and
+fingerprints. The deploy needed two extra attempts — a transient
+GitHub Pages API outage, then the duplicate `github-pages` artifact a
+re-run of the deploy job leaves behind (the job uploads the artifact
+itself; the duplicate was deleted and the job re-run) — infrastructure,
+not the publication's content.
+
+**The archive serves the correction:** `titanium-store
+0.1.1~git20261201211134.e2d155f-1+t40f42696`, `titanium-release
+1.2.1+td4ae73ee` (VERSION, VERSION_ID and PRETTY_NAME carry 0.2.1),
+`titanium-desktop 1.2+td0b3bb83`, `titanium-settings
+1.1~git20261201155945.72c56d2-1+t479be7ed`, `titanium-installer
+1.1~git20261201082452.3af8a96-1+t6386c9a4`.
+
+**The upgrade path from an installed 0.2.0, verified:** simulated
+against the 0.2.0 ISO's own 918-package dpkg status, a completely
+normal `apt update && apt upgrade` takes the store to 0.1.1, the
+release identity to 1.2.1 and the metapackage along. Settings and the
+installer keep their 0.2.0 versions: their sources are identical (only
+the dependency fingerprint in the version suffix moved, and the
+content-addressed suffix does not sort forward), their runtime depends
+are unversioned, so this is harmless; functional changes always sort
+through the changelog version. The commands an installed system needs
+are exactly:
+
+```
+sudo apt update
+sudo apt upgrade
+```
+
+**v0.2.1 released and verified from the downloaded image**
+(`TitaniumOS/titanium` run `46755982859`, pre-release as every release
+so far — physical verification pending, as below):
+`Titanium-0.2.1-amd64.iso`, 1,619,443,712 bytes, SHA-256
+`95102b1bf33e09e81f9870d0a0301494c4a3875cc5b5074d9c9210ce743483ba`,
+with `SHA256SUMS` at
+https://github.com/TitaniumOS/titanium/releases/tag/v0.2.1. Verified
+from the image itself: `/usr/lib/os-release` answers Titanium 0.2.1
+with the diverted Debian base intact; the 918-package image carries
+exactly the archive's versions — the corrected store 0.1.1 at
+`e2d155f`, the release 1.2.1, the desktop `td0b3bb83` — and the
+store's metainfo carries the 0.1.1 release entry. The 0.2.0 release
+and its assets are untouched.
+
+**Not verified (stated plainly):** the corrected application has not
+run on the user's hardware. The startup path is verified in
+CI-equivalent environments (the same base distribution, no system bus,
+no Flatpak installation — the shape of a fresh system) and under
+sanitizers, but the user's exact crash is only conclusively closed by
+the physical check: `sudo apt update && sudo apt upgrade` on the
+installed system, then launch the App Store. The 0.2.1 ISO likewise
+awaits a real installation. Everything else physical that 0.2.0
+awaited — the portal, the agent server, the whole desktop on hardware
+— still awaits it.
+
 ### Implemented, pushed, built, released and verified (the 0.2.0 milestone:
 ### Titanium Silver and the native software ecosystem)
 
@@ -862,9 +995,13 @@ workspace snapshot.
 
 ## Known defects and outstanding work
 
-- **Titanium 0.2.0 is the current release** — Silver, the App Store, the
-  DEP-11 catalog and Firefox ESR, published and verified from the
-  released image (see "Implementation status"). The archive serves it.
+- **Titanium 0.2.1 is the current release** — the App Store
+  startup-crash correction, published as a normal APT update over 0.2.0
+  and as the 0.2.1 ISO (see "Implementation status"). The archive
+  serves it; the 0.2.0 release and its assets are untouched. The
+  corrected store has not run on real hardware yet — the physical check
+  (apt upgrade on an installed 0.2.0 system, then launch the store)
+  remains.
 - The recovery machinery's own defects, found on the 0.2.0 builds and
   fixed, are recorded under "Implementation status": the store's
   `debian/rules` shebang, the artifact copy's source-name assumption
@@ -909,12 +1046,13 @@ workspace snapshot.
   pushed and clean at its published revision. Any repo a session modifies
   must be pushed before the session ends, or its work is lost with the
   sandbox.
-- **The 0.2.0 publication is complete** (see "Implementation status"):
-  every repository pushed, the archive republished with the corrected
-  metapackage (snapshot `packages-20261201190159`, all seven jobs green),
-  and `v0.2.0` released with its ISO and `SHA256SUMS`, verified from the
-  image. A session that finds the archive anywhere else should re-check
-  the GitHub state before acting.
+- **The 0.2.1 publication is complete** (see "Implementation status"):
+  every repository pushed (`store` through `e2d155f`, `packaging`
+  through `50b31be`, this repository at its record update), the archive
+  republished (snapshot `packages-20261201214427`, all seven jobs
+  green), and `v0.2.1` released with its ISO and `SHA256SUMS`, verified
+  from the image. A session that finds the archive anywhere else should
+  re-check the GitHub state before acting.
 - To build packages: push to `TitaniumOS/packaging` (or dispatch
   `Build packages`); the pipeline reuses everything fingerprint-identical,
   recovers a failure chain's finished packages from the runs' artifacts
@@ -943,13 +1081,13 @@ workspace snapshot.
   is an input to every package version and legitimately forces a full
   rebuild — batch packaging changes accordingly.
 - To cut a release: dispatch `Release ISO` of `TitaniumOS/titanium` with a
-  version (the default is now 0.2.0); it resolves the published archive
-  (or the `repository_url` input), verifies the archive's release
-  identity matches, builds `Titanium-<version>-amd64.iso`, and publishes
-  it with `SHA256SUMS` to GitHub Releases. The current release is
-  **0.2.0** (Silver, the App Store, the DEP-11 catalog, Firefox ESR —
-  titanium-release 1.2, the metapackage 1.2); the next release's number
-  is the owner's to set.
+  version; it resolves the published archive (or the `repository_url`
+  input), verifies the archive's release identity matches, builds
+  `Titanium-<version>-amd64.iso`, and publishes it with `SHA256SUMS` to
+  GitHub Releases. The current release is **0.2.1** (the App Store
+  startup-crash correction — titanium-store 0.1.1, titanium-release
+  1.2.1, the metapackage 1.2); the next release's number is the
+  owner's to set.
 - `repo.tar` exists at `/home/sync/repo.tar` (world-writable, snapshotted
   at session end); the previous session's note that no such mechanism
   exists was wrong, or the mechanism arrived since. Refreshing it after
