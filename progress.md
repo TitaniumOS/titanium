@@ -390,7 +390,52 @@ Titanium's identity on the live medium and on every installed system.
 
 ## Implementation status
 
-### Implemented, pushed, built, released and published (this session:
+### Implemented, pushed, built, published (the follow-up session: the
+### description conversion correction, published as titanium-store 0.1.2)
+
+The 0.2.1 correction still did not survive the real desktop: a physical
+test aborted `/usr/bin/titanium-store` at launch again — `SIGSEGV
+(signal 11)` on a Titanium Toolkit ThreadPool worker, two crashes
+repeating the executable offsets `0x8d58a` and `0x8f39d`. Both
+symbolized against the exact shipped binary (titanium-store
+`0.1.1~git20261201211134.e2d155f-1+t40f42696`, BuildID `62f1d864…`,
+stripped — disassembled, not rebuilt against): `+0x8d58a` is the return
+address of the `strlen@plt` call whose argument was the second member of
+a `std::pair<const char*, const char*>` — the replacement column of the
+description markup table — and `+0x8f39d` is the return address just
+after the inlined `descriptionText` call in `readComponents`' component
+loop on the worker thread. The table's empty values were
+brace-initialized null `const char*`s (`{"<em>", {}}`), so the first
+catalog description carrying `<em>` or `<code>` — which a stock Debian
+desktop's AppStream catalog has — died inside `strlen(nullptr)` under
+`std::string::replace`. The original function, verbatim from `e2d155f`,
+reproduces the exact SEGV under AddressSanitizer.
+
+Corrected in `store` (`bad64ba`, plus the test-suite entry point at
+`ed63eda`): the conversion lives as its own tested unit
+(`catalog/descriptiontext`), the empty replacements are empty strings,
+the reader skips what it cannot show instead of assigning it
+(components without an identifier, screenshot images without a URL, null
+categories and keywords), the component box the pool transfers is
+released, and the trailing-space collapse now matches its own contract.
+Seven description regression tests and a window close-and-reopen test;
+all green locally under ASan/UBSan and TSan and in the store's CI
+(`ed63eda`). Published through the signed archive as titanium-store
+`0.1.2~git20261202072526.bad64ba-1+teb48bb5c` (snapshot
+`packages-20261202072546`, all seven jobs green; the binary is
+functionally the fix complete — `ed63eda` after it only added the test
+entry point, and package builds compile with tests off). **No ISO was
+rebuilt for the correction**, per the mandate: the 0.2.1 release and its
+assets stand; installed systems receive the correction as a normal APT
+update. Verified against the 0.2.0 ISO's own dpkg status: the 0.1.2
+package's dependencies are exactly the shape 0.1 carried (the same
+versioned toolkit and framework constraints those systems satisfy), and
+APT orders `0.1.2~git…` over both `0.1~git…` (0.2.0) and `0.1.1~git…`
+(0.2.1) — `apt update && apt upgrade` delivers it. Stated plainly: the
+corrected application has still not run on the affected machine; the
+physical launch check remains the owner's.
+
+### Implemented, pushed, built, released and published (the previous session:
 ### the App Store startup-crash correction, published as 0.2.1)
 
 The installed 0.2.0 desktop could install the App Store but not start
@@ -1002,6 +1047,15 @@ workspace snapshot.
   corrected store has not run on real hardware yet — the physical check
   (apt upgrade on an installed 0.2.0 system, then launch the store)
   remains.
+- **titanium-store 0.1.2 is the current store package** — the
+  description-conversion correction of the second SIGSEGV (see
+  "Implementation status"), served by the archive as a normal APT update
+  over both 0.2.0's and 0.2.1's store packages; the ISOs stand
+  unchanged. The corrected store has still not run on the affected
+  machine — the physical launch check remains the owner's. The Tilanux
+  migration mandate this session also executes carries the distribution
+  forward under a new identity; this repository and the TitaniumOS
+  organization remain the historical record, untouched.
 - The recovery machinery's own defects, found on the 0.2.0 builds and
   fixed, are recorded under "Implementation status": the store's
   `debian/rules` shebang, the artifact copy's source-name assumption
